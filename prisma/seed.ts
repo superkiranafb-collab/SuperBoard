@@ -11,6 +11,16 @@ function monthsAgo(n: number, day = 5) {
 }
 
 async function main() {
+  // Safety: never wipe a non-localhost database unless explicitly allowed.
+  const url = process.env.DATABASE_URL || "";
+  const isLocal = /localhost|127\.0\.0\.1/.test(url);
+  if (!isLocal && process.env.ALLOW_DEMO_SEED !== "1") {
+    console.error(
+      "Refusing to seed: DATABASE_URL is not local. This script DELETES ALL DATA.\n" +
+      "Run with ALLOW_DEMO_SEED=1 if you really want the demo data (NOT for production)."
+    );
+    process.exit(1);
+  }
   console.log("Seeding TajNova ERP…");
 
   // Clean slate (dev only)

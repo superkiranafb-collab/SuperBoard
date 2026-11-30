@@ -84,13 +84,15 @@ neon deploy      # reconcile neon.ts against the production branch
 neon env pull    # refresh .env from the branch
 ```
 
-## Demo accounts
+## Fresh install (no demo data)
 
-| Role    | Email                  | Password   |
-|---------|------------------------|------------|
-| Admin   | admin@tajnova.com      | admin123   |
-| Manager | manager@tajnova.com    | manager123 |
-| Staff   | staff@tajnova.com      | staff123   |
+A clean database starts empty. After `pnpm db:push`, create the first admin:
+
+```bash
+ADMIN_EMAIL=you@company.com ADMIN_PASSWORD='long-random' pnpm create:admin
+```
+
+Sign in, then add staff under **Settings → User accounts**. For a local demo, `pnpm db:seed` loads sample data (it wipes first and **refuses to run against non-localhost databases** unless `ALLOW_DEMO_SEED=1`).
 
 ## Scripts
 
