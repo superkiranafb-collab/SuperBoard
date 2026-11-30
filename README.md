@@ -1,4 +1,7 @@
-# TajNova ERP
+# SuperBoard — Retail Business Suite
+
+Live demo: https://superboard-cyan.vercel.app · A complete ERP for Indian retail/FMCG businesses (TajNova demo data, Vadodara).
+
 
 A complete Enterprise Resource Planning app built with **Next.js 15 + React 19 + Prisma + PostgreSQL + Tailwind CSS**.
 
