@@ -14,6 +14,8 @@ import {
   btnPrimary,
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
+import DocumentsPanel from "@/components/DocumentsPanel";
+import NeonServicesCard from "@/components/NeonServicesCard";
 import { updateSettings, createUser, deleteUser, changePassword } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
@@ -162,6 +164,14 @@ export default async function SettingsPage() {
             </div>
           </form>
         </Card>
+
+        <NeonServicesCard
+          branch={process.env.NEON_BRANCH || "production"}
+          storageConfigured={!!process.env.AWS_ACCESS_KEY_ID}
+          realtimeConfigured={!!process.env.NEON_REALTIME_SECRET}
+          gatewayConfigured={!!process.env.NEON_AI_GATEWAY_TOKEN}
+        />
+        <DocumentsPanel />
       </div>
     </div>
   );

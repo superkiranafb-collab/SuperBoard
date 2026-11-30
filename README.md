@@ -64,6 +64,26 @@ The app is a standard Next.js 15 app — it deploys to Vercel out of the box, bu
 
 Alternative: any Node host with Docker (`docker compose up -d` for Postgres, then `pnpm build && pnpm start`).
 
+## Neon services (production)
+
+The Vercel deployment is wired to Neon. Production services are declared in `neon.ts` and applied with `neon deploy`; env vars are pulled with `neon env pull`:
+
+| Service | How it is used |
+| --- | --- |
+| **Postgres** (`neondb`, production branch) | System of record — Prisma. Pooled URL at runtime, `DATABASE_URL_UNPOOLED` for introspection/migrations (`directUrl`). |
+| **Neon Auth** (Managed Better Auth) | Provisioned with `auth: true`. The app deliberately keeps its existing JWT (jose) sessions — the neon-auth skill keeps a working provider. Un-migrate on request. |
+| **Object Storage** (private `uploads` bucket) | Settings → Documents — upload/list/delete of company files (invoices, GST certificates). Served via 1-hour presigned URLs. API: `/api/documents`. |
+| **Realtime** | Dashboard → Live Orders — `useLiveQuery` over a sealed query (`POST /api/realtime/seal`), pushed on every committed transaction. |
+| **AI Gateway** | Dashboard → AI Insight — `/api/ai/insights` reads live sales numbers and asks the gateway for one verdict. Models unlock once the organization buys prepaid AI Gateway credits (Free plan works). |
+| **Functions** | `hello` (see `hello.ts`) — Settings → Neon services pings it live via `/api/functions/hello`. Extend the same way for jobs/webhooks. |
+
+Re-provision or re-pull anytime with the Neon CLI:
+
+```bash
+neon deploy      # reconcile neon.ts against the production branch
+neon env pull    # refresh .env from the branch
+```
+
 ## Demo accounts
 
 | Role    | Email                  | Password   |

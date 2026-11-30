@@ -31,6 +31,8 @@ import {
 } from "@/components/ui";
 import { BarsChart, GoalGauge } from "@/components/Charts";
 import SmartBanner from "@/components/SmartBanner";
+import AiInsightsCard from "@/components/AiInsightsCard";
+import LiveOrderFeed from "@/components/LiveOrderFeed";
 
 export const dynamic = "force-dynamic";
 
@@ -385,6 +387,12 @@ export default async function DashboardPage({
             <SmartBanner message={banner.message} tone={banner.tone} />
           </div>
         </Card>
+      </div>
+
+      {/* ------------------- AI insight + live order feed ------------------- */}
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 mb-5">
+        <AiInsightsCard className="xl:col-span-3" />
+        <LiveOrderFeed className="xl:col-span-2" />
       </div>
 
       {/* ------------------- Recent orders + top products ------------------- */}
