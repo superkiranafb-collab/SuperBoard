@@ -42,6 +42,25 @@ pnpm db:seed
 pnpm dev
 ```
 
+## Deploy (Vercel + hosted Postgres)
+
+The app is a standard Next.js 15 app — it deploys to Vercel out of the box, but it needs a **persistent** Postgres. PGlite is dev-only.
+
+1. Create a free Postgres (e.g. [Neon](https://neon.tech)): you'll get a `postgresql://…?sslmode=require` URL.
+2. In the Vercel project → Settings → Environment Variables, set:
+   - `DATABASE_URL` — the Neon URL (**do not** add the PGlite-only `pgbouncer` / `connection_limit` params)
+   - `JWT_SECRET` — a long random string (`openssl rand -base64 32`)
+3. One-time database setup from a local checkout against the same URL:
+
+   ```bash
+   DATABASE_URL="<your-neon-url>" pnpm db:push
+   DATABASE_URL="<your-neon-url>" pnpm db:seed   # optional demo data
+   ```
+
+4. Push to the connected branch — Vercel builds (`pnpm install` → `pnpm build`) and serves the app.
+
+Alternative: any Node host with Docker (`docker compose up -d` for Postgres, then `pnpm build && pnpm start`).
+
 ## Demo accounts
 
 | Role    | Email                  | Password   |

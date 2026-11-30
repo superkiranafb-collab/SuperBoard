@@ -4,6 +4,29 @@
 //
 // Usage: pnpm pg:local   (keep this running in a separate terminal)
 import { createRequire } from "module";
+import { mkdirSync, readFileSync, existsSync } from "fs";
+
+// Minimal .env loader (no dependency) so `node scripts/pg-local.mjs` honours
+// PG_PORT — the app reads .env via Next, plain node does not.
+if (existsSync(".env")) {
+  for (const raw of readFileSync(".env", "utf8").split("\n")) {
+    const m = raw.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m) continue;
+    const key = m[1];
+    let value = m[2].trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+// PGlite requires the data directory's parent to exist — create it wholesale
+// so first runs work from a fresh clone.
+mkdirSync("data/pglite", { recursive: true });
 
 const require = createRequire(import.meta.url);
 // NOTE: hold modules in variables instead of destructuring — the PGlite
