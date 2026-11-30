@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { db } from "@/lib/db";
+import { PageHeader, Card, btnSecondary } from "@/components/ui";
+import OrderForm from "@/components/OrderForm";
+
+export const dynamic = "force-dynamic";
+
+export default async function NewOrderPage() {
+  const [customers, products] = await Promise.all([
+    db.customer.findMany({ orderBy: { name: "asc" } }),
+    db.product.findMany({ orderBy: { name: "asc" } }),
+  ]);
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Sales"
+        title="New sales order"
+        subtitle="Stock is deducted automatically when the order is created"
+        action={
+          <Link href="/sales" className={btnSecondary}>
+            <ArrowLeft size={16} /> Back to sales
+          </Link>
+        }
+      />
+
+      <Card className="p-6">
+        {customers.length === 0 || products.length === 0 ? (
+          <p className="text-sm text-ink-500">
+            Add at least one customer and one product before creating an order.
+          </p>
+        ) : (
+          <OrderForm
+            mode="sale"
+            parties={customers.map((c) => ({ id: c.id, name: c.name }))}
+            products={products.map((p) => ({
+              id: p.id,
+              name: p.name,
+              sku: p.sku,
+              stock: p.stock,
+              price: p.salePrice,
+            }))}
+          />
+        )}
+      </Card>
+    </div>
+  );
+}

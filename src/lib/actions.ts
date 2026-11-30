@@ -1,0 +1,513 @@
+"use server";
+
+import { db } from "@/lib/db";
+import { getSession, COOKIE_NAME } from "@/lib/auth";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import bcrypt from "bcryptjs";
+
+function str(formData: FormData, key: string) {
+  return String(formData.get(key) || "").trim();
+}
+
+function num(formData: FormData, key: string) {
+  const v = Number(formData.get(key));
+  return Number.isFinite(v) ? v : 0;
+}
+
+function nextNumber(prefix: string, count: number) {
+  return `${prefix}-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+}
+
+/* ---------------------------------- Auth --------------------------------- */
+
+export async function logoutAction() {
+  const cookieStore = await cookies();
+  cookieStore.delete(COOKIE_NAME);
+  redirect("/login");
+}
+
+/* -------------------------------- Products ------------------------------- */
+
+export async function createProduct(formData: FormData) {
+  const categoryId = str(formData, "categoryId") || null;
+  await db.product.create({
+    data: {
+      name: str(formData, "name"),
+      sku: str(formData, "sku"),
+      description: str(formData, "description") || null,
+      categoryId,
+      stock: Math.round(num(formData, "stock")),
+      reorderLevel: Math.round(num(formData, "reorderLevel")),
+      costPrice: num(formData, "costPrice"),
+      salePrice: num(formData, "salePrice"),
+      unit: str(formData, "unit") || "pcs",
+    },
+  });
+  revalidatePath("/inventory");
+  revalidatePath("/dashboard");
+  redirect("/inventory");
+}
+
+export async function updateProduct(formData: FormData) {
+  const id = str(formData, "id");
+  const categoryId = str(formData, "categoryId") || null;
+  await db.product.update({
+    where: { id },
+    data: {
+      name: str(formData, "name"),
+      sku: str(formData, "sku"),
+      description: str(formData, "description") || null,
+      categoryId,
+      stock: Math.round(num(formData, "stock")),
+      reorderLevel: Math.round(num(formData, "reorderLevel")),
+      costPrice: num(formData, "costPrice"),
+      salePrice: num(formData, "salePrice"),
+      unit: str(formData, "unit") || "pcs",
+    },
+  });
+  revalidatePath("/inventory");
+  revalidatePath("/dashboard");
+  redirect("/inventory");
+}
+
+export async function deleteProduct(formData: FormData) {
+  const id = str(formData, "id");
+  await db.product.delete({ where: { id } });
+  revalidatePath("/inventory");
+  revalidatePath("/dashboard");
+}
+
+export async function createCategory(formData: FormData) {
+  const name = str(formData, "name");
+  if (!name) return;
+  await db.category.create({
+    data: { name, description: str(formData, "description") || null },
+  });
+  revalidatePath("/inventory");
+}
+
+export async function deleteCategory(formData: FormData) {
+  const id = str(formData, "id");
+  await db.category.delete({ where: { id } });
+  revalidatePath("/inventory");
+}
+
+/* -------------------------------- Customers ------------------------------ */
+
+export async function createCustomer(formData: FormData) {
+  await db.customer.create({
+    data: {
+      name: str(formData, "name"),
+      email: str(formData, "email") || null,
+      phone: str(formData, "phone") || null,
+      address: str(formData, "address") || null,
+      city: str(formData, "city") || null,
+      gstin: str(formData, "gstin") || null,
+    },
+  });
+  revalidatePath("/customers");
+  redirect("/customers");
+}
+
+export async function updateCustomer(formData: FormData) {
+  const id = str(formData, "id");
+  await db.customer.update({
+    where: { id },
+    data: {
+      name: str(formData, "name"),
+      email: str(formData, "email") || null,
+      phone: str(formData, "phone") || null,
+      address: str(formData, "address") || null,
+      city: str(formData, "city") || null,
+      gstin: str(formData, "gstin") || null,
+    },
+  });
+  revalidatePath("/customers");
+  redirect("/customers");
+}
+
+export async function deleteCustomer(formData: FormData) {
+  const id = str(formData, "id");
+  await db.customer.delete({ where: { id } });
+  revalidatePath("/customers");
+}
+
+/* -------------------------------- Suppliers ------------------------------ */
+
+export async function createSupplier(formData: FormData) {
+  await db.supplier.create({
+    data: {
+      name: str(formData, "name"),
+      email: str(formData, "email") || null,
+      phone: str(formData, "phone") || null,
+      address: str(formData, "address") || null,
+      city: str(formData, "city") || null,
+      gstin: str(formData, "gstin") || null,
+    },
+  });
+  revalidatePath("/suppliers");
+  redirect("/suppliers");
+}
+
+export async function updateSupplier(formData: FormData) {
+  const id = str(formData, "id");
+  await db.supplier.update({
+    where: { id },
+    data: {
+      name: str(formData, "name"),
+      email: str(formData, "email") || null,
+      phone: str(formData, "phone") || null,
+      address: str(formData, "address") || null,
+      city: str(formData, "city") || null,
+      gstin: str(formData, "gstin") || null,
+    },
+  });
+  revalidatePath("/suppliers");
+  redirect("/suppliers");
+}
+
+export async function deleteSupplier(formData: FormData) {
+  const id = str(formData, "id");
+  await db.supplier.delete({ where: { id } });
+  revalidatePath("/suppliers");
+}
+
+/* -------------------------------- Employees ------------------------------ */
+
+export async function createEmployee(formData: FormData) {
+  await db.employee.create({
+    data: {
+      name: str(formData, "name"),
+      email: str(formData, "email") || null,
+      phone: str(formData, "phone") || null,
+      department: str(formData, "department"),
+      role: str(formData, "role"),
+      salary: num(formData, "salary"),
+      status: str(formData, "status") || "Active",
+      joinDate: new Date(str(formData, "joinDate") || new Date().toISOString()),
+    },
+  });
+  revalidatePath("/employees");
+  redirect("/employees");
+}
+
+export async function updateEmployee(formData: FormData) {
+  const id = str(formData, "id");
+  await db.employee.update({
+    where: { id },
+    data: {
+      name: str(formData, "name"),
+      email: str(formData, "email") || null,
+      phone: str(formData, "phone") || null,
+      department: str(formData, "department"),
+      role: str(formData, "role"),
+      salary: num(formData, "salary"),
+      status: str(formData, "status") || "Active",
+      joinDate: new Date(str(formData, "joinDate") || new Date().toISOString()),
+    },
+  });
+  revalidatePath("/employees");
+  redirect("/employees");
+}
+
+export async function deleteEmployee(formData: FormData) {
+  const id = str(formData, "id");
+  await db.employee.delete({ where: { id } });
+  revalidatePath("/employees");
+}
+
+/* ---------------------------------- Sales -------------------------------- */
+
+type LineItem = { productId: string; qty: number; price: number };
+
+export async function createOrder(formData: FormData) {
+  const customerId = str(formData, "customerId");
+  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
+  const discountPct = num(formData, "discount");
+  const taxPct = num(formData, "tax");
+  const notes = str(formData, "notes") || null;
+
+  if (!customerId || items.length === 0) redirect("/sales/new");
+
+  // Validate stock
+  for (const it of items) {
+    const p = await db.product.findUnique({ where: { id: it.productId } });
+    if (!p || p.stock < it.qty) {
+      throw new Error(`Insufficient stock for ${p?.name || "item"}`);
+    }
+  }
+
+  const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const discount = (subtotal * discountPct) / 100;
+  const tax = ((subtotal - discount) * taxPct) / 100;
+  const total = subtotal - discount + tax;
+
+  const orderCount = await db.order.count();
+  const invoiceCount = await db.invoice.count();
+  const orderNumber = nextNumber("SO", orderCount);
+  const invoiceNumber = nextNumber("INV", invoiceCount);
+
+  // NOTE: sequential writes instead of an interactive transaction.
+  // PGlite (local dev DB) multiplexes connections onto a single session,
+  // which breaks Prisma interactive transactions ("Connection closed").
+  // With real Postgres (Docker) you can safely wrap these in $transaction.
+  const order = await db.order.create({
+    data: {
+      number: orderNumber,
+      customerId,
+      subtotal,
+      discount,
+      tax,
+      total,
+      notes,
+      items: {
+        create: items.map((i) => ({
+          productId: i.productId,
+          qty: i.qty,
+          price: i.price,
+          total: i.qty * i.price,
+        })),
+      },
+    },
+  });
+  for (const it of items) {
+    await db.product.update({
+      where: { id: it.productId },
+      data: { stock: { decrement: it.qty } },
+    });
+  }
+  await db.invoice.create({
+    data: {
+      number: invoiceNumber,
+      orderId: order.id,
+      customerId,
+      amount: total,
+      dueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000),
+    },
+  });
+
+  revalidatePath("/sales");
+  revalidatePath("/dashboard");
+  revalidatePath("/inventory");
+  revalidatePath("/finance");
+  redirect("/sales");
+}
+
+export async function updateOrderStatus(formData: FormData) {
+  const id = str(formData, "id");
+  const status = str(formData, "status");
+  const order = await db.order.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!order) return;
+
+  if (status === "Cancelled" && order.status !== "Cancelled") {
+    // Sequential (see createOrder note about PGlite transactions).
+    for (const it of order.items) {
+      await db.product.update({
+        where: { id: it.productId },
+        data: { stock: { increment: it.qty } },
+      });
+    }
+    await db.order.update({ where: { id }, data: { status } });
+  } else {
+    await db.order.update({ where: { id }, data: { status } });
+  }
+  revalidatePath("/sales");
+  revalidatePath(`/sales/${id}`);
+  revalidatePath("/inventory");
+  revalidatePath("/dashboard");
+}
+
+export async function deleteOrder(formData: FormData) {
+  const id = str(formData, "id");
+  const order = await db.order.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!order) return;
+  // Sequential (see createOrder note about PGlite transactions).
+  if (order.status !== "Cancelled") {
+    for (const it of order.items) {
+      await db.product.update({
+        where: { id: it.productId },
+        data: { stock: { increment: it.qty } },
+      });
+    }
+  }
+  // Invoice references the order — remove it first (FK constraint).
+  await db.invoice.deleteMany({ where: { orderId: id } });
+  await db.order.delete({ where: { id } });
+  revalidatePath("/sales");
+  revalidatePath("/inventory");
+  revalidatePath("/dashboard");
+  redirect("/sales");
+}
+
+/* -------------------------------- Purchases ------------------------------ */
+
+export async function createPurchase(formData: FormData) {
+  const supplierId = str(formData, "supplierId");
+  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
+  const notes = str(formData, "notes") || null;
+  if (!supplierId || items.length === 0) redirect("/purchases/new");
+
+  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const count = await db.purchaseOrder.count();
+
+  await db.purchaseOrder.create({
+    data: {
+      number: nextNumber("PO", count),
+      supplierId,
+      total,
+      notes,
+      items: {
+        create: items.map((i) => ({
+          productId: i.productId,
+          qty: i.qty,
+          price: i.price,
+          total: i.qty * i.price,
+        })),
+      },
+    },
+  });
+  revalidatePath("/purchases");
+  redirect("/purchases");
+}
+
+export async function updatePurchaseStatus(formData: FormData) {
+  const id = str(formData, "id");
+  const status = str(formData, "status");
+  const po = await db.purchaseOrder.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!po) return;
+
+  if (status === "Received" && po.status !== "Received") {
+    // Sequential (see createOrder note about PGlite transactions).
+    for (const it of po.items) {
+      await db.product.update({
+        where: { id: it.productId },
+        data: { stock: { increment: it.qty } },
+      });
+    }
+    await db.purchaseOrder.update({ where: { id }, data: { status } });
+  } else {
+    await db.purchaseOrder.update({ where: { id }, data: { status } });
+  }
+  revalidatePath("/purchases");
+  revalidatePath("/inventory");
+  revalidatePath("/dashboard");
+}
+
+export async function deletePurchase(formData: FormData) {
+  const id = str(formData, "id");
+  await db.purchaseOrder.delete({ where: { id } });
+  revalidatePath("/purchases");
+}
+
+/* ---------------------------------- Finance ------------------------------ */
+
+export async function recordPayment(formData: FormData) {
+  const invoiceId = str(formData, "invoiceId");
+  const amount = num(formData, "amount");
+  const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
+  if (!inv || amount <= 0) return;
+  const paid = Math.min(inv.amount, inv.paidAmount + amount);
+  const status = paid >= inv.amount ? "Paid" : "Partial";
+  await db.invoice.update({
+    where: { id: invoiceId },
+    data: { paidAmount: paid, status },
+  });
+  revalidatePath("/finance");
+  revalidatePath("/sales");
+  revalidatePath("/dashboard");
+}
+
+export async function createExpense(formData: FormData) {
+  await db.expense.create({
+    data: {
+      title: str(formData, "title"),
+      category: str(formData, "category") || "General",
+      amount: num(formData, "amount"),
+      date: new Date(str(formData, "date") || new Date().toISOString()),
+      notes: str(formData, "notes") || null,
+    },
+  });
+  revalidatePath("/finance");
+  revalidatePath("/dashboard");
+}
+
+export async function deleteExpense(formData: FormData) {
+  const id = str(formData, "id");
+  await db.expense.delete({ where: { id } });
+  revalidatePath("/finance");
+  revalidatePath("/dashboard");
+}
+
+/* ---------------------------------- Users -------------------------------- */
+
+export async function createUser(formData: FormData) {
+  const email = str(formData, "email").toLowerCase();
+  const password = str(formData, "password");
+  const hashed = await bcrypt.hash(password, 10);
+  await db.user.create({
+    data: {
+      name: str(formData, "name"),
+      email,
+      password: hashed,
+      role: str(formData, "role") || "Staff",
+    },
+  });
+  revalidatePath("/settings");
+}
+
+export async function deleteUser(formData: FormData) {
+  const id = str(formData, "id");
+  const session = await getSession();
+  if (session && session.id === id) return; // cannot delete self
+  await db.user.delete({ where: { id } });
+  revalidatePath("/settings");
+}
+
+export async function changePassword(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const current = str(formData, "currentPassword");
+  const next = str(formData, "newPassword");
+  const user = await db.user.findUnique({ where: { id: session.id } });
+  if (!user) return;
+  const ok = await bcrypt.compare(current, user.password);
+  if (!ok || next.length < 6) return;
+  await db.user.update({
+    where: { id: session.id },
+    data: { password: await bcrypt.hash(next, 10) },
+  });
+  revalidatePath("/settings");
+}
+
+/* --------------------------------- Settings ------------------------------ */
+
+export async function updateSettings(formData: FormData) {
+  const keys = [
+    "company_name",
+    "company_email",
+    "company_phone",
+    "company_address",
+    "company_gstin",
+    "monthly_sales_target",
+  ];
+  for (const key of keys) {
+    await db.setting.upsert({
+      where: { key },
+      update: { value: str(formData, key) },
+      create: { key, value: str(formData, key) },
+    });
+  }
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+}

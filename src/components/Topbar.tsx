@@ -1,0 +1,144 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Menu, Search, Bell, Sparkles, SlidersHorizontal, LogOut, ChevronDown } from "lucide-react";
+import { logoutAction } from "@/lib/actions";
+import { initials } from "@/lib/utils";
+import type { SessionUser } from "@/lib/auth";
+
+const AVATAR_COLORS = [
+  "bg-pastel-blue text-pastel-blue-ink",
+  "bg-pastel-amber text-pastel-amber-ink",
+  "bg-pastel-indigo text-pastel-indigo-ink",
+  "bg-pastel-green text-pastel-green-ink",
+];
+
+export default function Topbar({
+  user,
+  onMenu,
+  dateLabel,
+  directoryUsers,
+  userCount,
+}: {
+  user: SessionUser;
+  onMenu: () => void;
+  dateLabel: string;
+  directoryUsers: { name: string }[];
+  userCount: number;
+}) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  function onSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const query = q.trim();
+    if (query) router.push(`/search?q=${encodeURIComponent(query)}`);
+  }
+
+  return (
+    <header className="sticky top-0 z-20 h-[68px] bg-[#F2F7FD]/85 backdrop-blur-md flex items-center gap-3 px-4 sm:px-6 border-b border-line/60">
+      <button
+        onClick={onMenu}
+        className="lg:hidden w-10 h-10 rounded-xl border border-line bg-white flex items-center justify-center text-ink-600"
+        aria-label="Open menu"
+      >
+        <Menu size={19} />
+      </button>
+
+      {/* Search */}
+      <form onSubmit={onSearch} className="relative flex-1 max-w-xl">
+        <Search
+          size={16}
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-400"
+        />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search orders, distributors…"
+          className="w-full h-11 rounded-2xl bg-white border border-line pl-11 pr-11 text-sm outline-none placeholder:text-ink-400 focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/15 transition shadow-card"
+        />
+        <SlidersHorizontal
+          size={16}
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none"
+        />
+      </form>
+
+      <div className="ml-auto flex items-center gap-2 sm:gap-4">
+        {/* Date */}
+        <p className="hidden md:block text-[13px] font-semibold text-ink-600 whitespace-nowrap">
+          {dateLabel}
+        </p>
+
+        {/* Notifications */}
+        <button
+          onClick={() => router.push("/finance")}
+          className="relative w-10 h-10 rounded-2xl border border-line bg-white flex items-center justify-center text-ink-600 hover:text-ink-900 transition shadow-card"
+          aria-label="Notifications"
+        >
+          <Bell size={18} strokeWidth={1.9} />
+          <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-pastel-red-ink border-2 border-white" />
+        </button>
+
+        {/* Directory avatar stack */}
+        <div className="hidden sm:flex items-center">
+          {directoryUsers.slice(0, 3).map((u, i) => (
+            <span
+              key={i}
+              title={u.name}
+              className={`w-8 h-8 rounded-full border-2 border-[#F2F7FD] text-[9px] font-extrabold flex items-center justify-center -ml-2 first:ml-0 ${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}
+            >
+              {initials(u.name)}
+            </span>
+          ))}
+          {userCount > 3 && (
+            <span className="w-8 h-8 rounded-full border-2 border-[#F2F7FD] bg-brand-black text-pastel-green text-[9px] font-extrabold flex items-center justify-center -ml-2">
+              +{userCount - 3}
+            </span>
+          )}
+        </div>
+
+        {/* Invite */}
+        <button
+          onClick={() => router.push("/settings")}
+          className="h-10 pl-3.5 pr-4 rounded-2xl bg-brand-black text-white text-[13px] font-bold flex items-center gap-1.5 hover:bg-ink-800 transition shadow-pill"
+        >
+          <Sparkles size={15} className="text-pastel-green" />
+          Invite
+        </button>
+
+        {/* Account menu */}
+        <div className="relative">
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="flex items-center gap-1.5 rounded-2xl hover:bg-white p-1.5 transition"
+            aria-label="Account menu"
+          >
+            <span className="w-9 h-9 rounded-xl bg-pastel-blue text-pastel-blue-ink text-[11px] font-extrabold flex items-center justify-center">
+              {initials(user.name)}
+            </span>
+            <ChevronDown size={14} className="text-ink-400 hidden sm:block" />
+          </button>
+
+          {menuOpen && (
+            <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-line shadow-shell p-2 z-30">
+              <div className="px-3 py-2 border-b border-canvas mb-1">
+                <p className="text-sm font-extrabold text-ink-900">{user.name}</p>
+                <p className="text-[11px] text-ink-500">{user.email}</p>
+              </div>
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-pastel-red-ink hover:bg-pastel-red transition"
+                >
+                  <LogOut size={16} /> Sign out
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
