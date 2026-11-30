@@ -1,5 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
 
 const db = new PrismaClient();
 
@@ -36,17 +35,10 @@ async function main() {
   await db.customer.deleteMany();
   await db.supplier.deleteMany();
   await db.setting.deleteMany();
-  await db.user.deleteMany();
 
-  // Users
-  const hash = (p: string) => bcrypt.hash(p, 10);
-  await db.user.createMany({
-    data: [
-      { name: "Admin User", email: "admin@tajnova.com", password: await hash("admin123"), role: "Admin" },
-      { name: "Rahul Patel", email: "manager@tajnova.com", password: await hash("manager123"), role: "Manager" },
-      { name: "Sneha Desai", email: "staff@tajnova.com", password: await hash("staff123"), role: "Staff" },
-    ],
-  });
+  // No demo logins are seeded. Create your own with:
+  //   ADMIN_EMAIL=you@company.com ADMIN_PASSWORD=... pnpm create:admin
+  // (The seed never touches the User table — accounts you created stay intact.)
 
   // Categories
   const cats = await db.category.createManyAndReturn({

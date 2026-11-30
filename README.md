@@ -27,9 +27,10 @@ pnpm install
 # Terminal 1 — local Postgres via PGlite (WASM)
 pnpm pg:local
 
-# Terminal 2 — database + seed + app
+# Terminal 2 — database + demo data + your admin + app
 pnpm db:push
-pnpm db:seed
+pnpm db:seed     # sample products/orders (no login accounts are seeded)
+ADMIN_EMAIL=admin@local.dev ADMIN_PASSWORD='change-me-123' pnpm create:admin
 pnpm dev
 ```
 
@@ -42,6 +43,7 @@ docker compose up -d
 # set DATABASE_URL=postgresql://postgres:postgres@localhost:5432/tajnova in .env
 pnpm db:push
 pnpm db:seed
+ADMIN_EMAIL=admin@local.dev ADMIN_PASSWORD='change-me-123' pnpm create:admin
 pnpm dev
 ```
 
@@ -57,7 +59,7 @@ The app is a standard Next.js 15 app — it deploys to Vercel out of the box, bu
 
    ```bash
    DATABASE_URL="<your-neon-url>" pnpm db:push
-   DATABASE_URL="<your-neon-url>" pnpm db:seed   # optional demo data
+   DATABASE_URL="<your-neon-url>" ADMIN_EMAIL=you@company.com ADMIN_PASSWORD='long-random' pnpm create:admin
    ```
 
 4. Push to the connected branch — Vercel builds (`pnpm install` → `pnpm build`) and serves the app.
@@ -102,7 +104,7 @@ Sign in, then add staff under **Settings → User accounts**. For a local demo, 
 | `pnpm build`   | Prisma generate + production build       |
 | `pnpm pg:local`| Start PGlite Postgres on port 5433       |
 | `pnpm db:push` | Push Prisma schema to database           |
-| `pnpm db:seed` | Seed demo data                           |
+| `pnpm db:seed` | Seed demo business data (local; users untouched) |
 | `pnpm db:studio` | Open Prisma Studio                    |
 
 ## Database notes & troubleshooting

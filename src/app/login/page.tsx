@@ -14,12 +14,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-const DEMO_ACCOUNTS = [
-  { role: "Admin", email: "admin@tajnova.com", password: "admin123" },
-  { role: "Manager", email: "manager@tajnova.com", password: "manager123" },
-  { role: "Staff", email: "staff@tajnova.com", password: "staff123" },
-];
-
 const FEATURES = [
   { icon: LayoutDashboard, text: "Real-time dashboard with sales & stock KPIs" },
   { icon: Package, text: "Inventory, sales orders & purchase management" },
@@ -29,8 +23,8 @@ const FEATURES = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@tajnova.com");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -56,12 +50,6 @@ export default function LoginPage() {
       setError("Network error. Is the database running?");
       setLoading(false);
     }
-  }
-
-  function fillDemo(email: string, password: string) {
-    setEmail(email);
-    setPassword(password);
-    setError("");
   }
 
   return (
@@ -191,32 +179,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-bold text-ink-600 uppercase tracking-wide mb-3">
-              Demo accounts — click to fill
-            </p>
-            <div className="space-y-2">
-              {DEMO_ACCOUNTS.map((a) => (
-                <button
-                  key={a.email}
-                  onClick={() => fillDemo(a.email, a.password)}
-                  className="w-full flex items-center justify-between rounded-xl bg-canvas hover:bg-slate-200/70 px-3.5 py-2.5 text-left transition"
-                >
-                  <span>
-                    <span className="block text-sm font-semibold text-ink-900">
-                      {a.email}
-                    </span>
-                    <span className="block text-xs text-ink-500">
-                      {a.password}
-                    </span>
-                  </span>
-                  <span className="text-[11px] font-bold uppercase tracking-wide bg-brand-emerald/10 text-brand-emerald px-2.5 py-1 rounded-full">
-                    {a.role}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>
