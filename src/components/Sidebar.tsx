@@ -17,9 +17,16 @@ import {
   ChevronDown,
   MoreHorizontal,
   X,
+  UserPlus,
+  KanbanSquare,
+  FileText,
+  Factory,
+  ListTree,
+  ClipboardCheck,
 } from "lucide-react";
 import { cn, initials } from "@/lib/utils";
 import type { SessionUser } from "@/lib/auth";
+import { canAccess, type Module } from "@/lib/permissions";
 
 type NavItem = {
   href: string;
@@ -54,28 +61,72 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
 
-  const menu: NavItem[] = [{ href: "/dashboard", label: "Dashboard", icon: LayoutGrid }];
+  const role = user.role;
+  const can = (mod: Module) => canAccess(role, mod);
+
+  const menu: NavItem[] = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+  ];
+
+  const crm: NavItem[] = can("crm")
+    ? [
+        { href: "/leads", label: "Leads", icon: UserPlus },
+        { href: "/leads/pipeline", label: "Pipeline", icon: KanbanSquare },
+      ]
+    : [];
+
   const sales: NavItem[] = [
-    { href: "/sales", label: "Orders", icon: ShoppingCart, badge: pendingOrders },
-    { href: "/purchases", label: "Purchases", icon: Truck },
-    { href: "/inventory", label: "Products & SKU", icon: Package },
+    ...(can("sales")
+      ? [{ href: "/sales", label: "Orders", icon: ShoppingCart, badge: pendingOrders }]
+      : []),
+    ...(can("quotations")
+      ? [{ href: "/quotations", label: "Quotations", icon: FileText }]
+      : []),
+    ...(can("purchases")
+      ? [{ href: "/purchases", label: "Purchases", icon: Truck }]
+      : []),
+    ...(can("inventory")
+      ? [{ href: "/inventory", label: "Products & SKU", icon: Package }]
+      : []),
   ];
+
+  const manufacturing: NavItem[] = can("manufacturing")
+    ? [
+        { href: "/manufacturing", label: "Overview", icon: Factory },
+        { href: "/manufacturing/bom", label: "Bill of Materials", icon: ListTree },
+        {
+          href: "/manufacturing/production-orders",
+          label: "Production Orders",
+          icon: ClipboardCheck,
+        },
+      ]
+    : [];
+
   const directory: NavItem[] = [
-    { href: "/customers", label: "Customers", icon: Users },
-    { href: "/suppliers", label: "Suppliers", icon: Building2 },
-    { href: "/employees", label: "Team", icon: Briefcase, badge: activeStaff },
+    ...(can("sales") ? [{ href: "/customers", label: "Customers", icon: Users }] : []),
+    ...(can("purchases") ? [{ href: "/suppliers", label: "Suppliers", icon: Building2 }] : []),
+    ...(can("employees")
+      ? [{ href: "/employees", label: "Team", icon: Briefcase, badge: activeStaff }]
+      : []),
   ];
+
   const performance: NavItem[] = [
-    { href: "/finance", label: "Finance", icon: Wallet },
-    { href: "/reports", label: "Reports", icon: BarChart3 },
+    ...(can("finance")
+      ? [{ href: "/finance", label: "Finance", icon: Wallet }]
+      : []),
+    ...(can("reports")
+      ? [{ href: "/reports", label: "Reports", icon: BarChart3 }]
+      : []),
   ];
 
   const groups: { label?: string; items: NavItem[] }[] = [
     { items: menu },
+    { label: "CRM", items: crm },
     { label: "Sales", items: sales },
+    { label: "Manufacturing", items: manufacturing },
     { label: "Directory", items: directory },
     { label: "Performance", items: performance },
-  ];
+  ].filter((g) => g.items.length > 0);
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
@@ -192,22 +243,24 @@ export default function Sidebar({
 
         {/* Footer links */}
         <div className="border-t border-line px-3 py-3 space-y-1">
-          <Link
-            href="/settings"
-            className={cn(
-              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition",
-              isActive("/settings")
-                ? "bg-brand-black text-white"
-                : "text-ink-600 hover:bg-canvas hover:text-ink-900"
-            )}
-          >
-            <Settings
-              size={18}
-              strokeWidth={1.9}
-              className={isActive("/settings") ? "text-pastel-green" : "text-ink-400"}
-            />
-            Settings
-          </Link>
+          {canAccess(role, "settings") && (
+            <Link
+              href="/settings"
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition",
+                isActive("/settings")
+                  ? "bg-brand-black text-white"
+                  : "text-ink-600 hover:bg-canvas hover:text-ink-900"
+              )}
+            >
+              <Settings
+                size={18}
+                strokeWidth={1.9}
+                className={isActive("/settings") ? "text-pastel-green" : "text-ink-400"}
+              />
+              Settings
+            </Link>
+          )}
           <Link
             href="/settings"
             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-ink-600 hover:bg-canvas hover:text-ink-900 transition"

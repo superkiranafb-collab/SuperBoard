@@ -9,10 +9,14 @@ import {
   Badge,
 } from "@/components/ui";
 import CsvButton from "@/components/CsvButton";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "reports")) redirect("/dashboard"); }
   const [orders, products, customers] = await Promise.all([
     db.order.findMany({
       where: { status: { not: "Cancelled" } },

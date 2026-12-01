@@ -17,6 +17,9 @@ import {
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { deleteProduct, createCategory, deleteCategory } from "@/lib/actions";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,7 @@ export default async function InventoryPage({
 }: {
   searchParams: Promise<{ q?: string; category?: string; stock?: string }>;
 }) {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "inventory")) redirect("/dashboard"); }
   const { q, category, stock } = await searchParams;
 
   const where: Record<string, unknown> = {};

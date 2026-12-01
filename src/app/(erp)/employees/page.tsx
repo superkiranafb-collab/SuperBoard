@@ -15,10 +15,14 @@ import {
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { deleteEmployee } from "@/lib/actions";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmployeesPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "employees")) redirect("/dashboard"); }
   const employees = await db.employee.findMany({ orderBy: { name: "asc" } });
   const active = employees.filter((e) => e.status === "Active");
   const payroll = active.reduce((s, e) => s + e.salary, 0);

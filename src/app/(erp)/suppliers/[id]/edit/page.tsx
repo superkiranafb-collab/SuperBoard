@@ -5,6 +5,9 @@ import { db } from "@/lib/db";
 import { updateSupplier } from "@/lib/actions";
 import { PageHeader, Card, btnSecondary } from "@/components/ui";
 import { PartyForm } from "@/components/forms";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +16,7 @@ export default async function EditSupplierPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "purchases")) redirect("/dashboard"); }
   const { id } = await params;
   const supplier = await db.supplier.findUnique({ where: { id } });
   if (!supplier) notFound();

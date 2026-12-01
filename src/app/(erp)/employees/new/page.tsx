@@ -3,10 +3,15 @@ import { ArrowLeft } from "lucide-react";
 import { createEmployee } from "@/lib/actions";
 import { PageHeader, Card, btnSecondary } from "@/components/ui";
 import { EmployeeForm } from "@/components/forms";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function NewEmployeePage() {
+export default async function NewEmployeePage() {
+  const _session = await getSession();
+  if (!_session || !canAccess(_session.role, "employees")) redirect("/dashboard");
   return (
     <div>
       <PageHeader

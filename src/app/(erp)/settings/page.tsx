@@ -1,6 +1,5 @@
 import { Plus, KeyRound } from "lucide-react";
 import { db } from "@/lib/db";
-import { getSession } from "@/lib/auth";
 import { formatDate, initials } from "@/lib/utils";
 import {
   PageHeader,
@@ -17,11 +16,15 @@ import DeleteButton from "@/components/DeleteButton";
 import DocumentsPanel from "@/components/DocumentsPanel";
 import NeonServicesCard from "@/components/NeonServicesCard";
 import { updateSettings, createUser, deleteUser, changePassword } from "@/lib/actions";
+import { canAccess, ROLES } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const session = await getSession();
+  if (!session || !canAccess(session.role, "settings")) redirect("/dashboard");
   const [settings, users] = await Promise.all([
     db.setting.findMany(),
     db.user.findMany({ orderBy: { createdAt: "asc" } }),
@@ -154,9 +157,11 @@ export default async function SettingsPage() {
             </Field>
             <div className="flex gap-2">
               <select name="role" className={inputClass + " w-auto"}>
-                <option>Staff</option>
-                <option>Manager</option>
-                <option>Admin</option>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
               </select>
               <button type="submit" className={btnPrimary + " shrink-0"}>
                 <Plus size={15} /> Add

@@ -3,10 +3,15 @@ import { ArrowLeft } from "lucide-react";
 import { createCustomer } from "@/lib/actions";
 import { PageHeader, Card, btnSecondary } from "@/components/ui";
 import { PartyForm } from "@/components/forms";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function NewCustomerPage() {
+export default async function NewCustomerPage() {
+  const _session = await getSession();
+  if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard");
   return (
     <div>
       <PageHeader

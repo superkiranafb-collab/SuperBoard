@@ -4,6 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { updateProduct } from "@/lib/actions";
 import { PageHeader, Card, Field, inputClass, btnPrimary, btnSecondary } from "@/components/ui";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +15,7 @@ export default async function EditProductPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "inventory")) redirect("/dashboard"); }
   const { id } = await params;
   const [product, categories] = await Promise.all([
     db.product.findUnique({ where: { id } }),

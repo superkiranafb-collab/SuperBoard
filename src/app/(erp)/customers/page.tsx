@@ -13,10 +13,14 @@ import {
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { deleteCustomer } from "@/lib/actions";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function CustomersPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
   const customers = await db.customer.findMany({
     include: { orders: { where: { status: { not: "Cancelled" } } } },
     orderBy: { name: "asc" },

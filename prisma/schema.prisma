@@ -19,6 +19,7 @@ model User {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  leads     Lead[]
 }
 
 model Category {
@@ -30,35 +31,44 @@ model Category {
 }
 
 model Product {
-  id           String         @id @default(cuid())
-  sku          String         @unique
-  name         String
-  description  String?
-  categoryId   String?
-  category     Category?      @relation(fields: [categoryId], references: [id])
-  stock        Int            @default(0)
-  reorderLevel Int            @default(10)
-  costPrice    Float
-  salePrice    Float
-  unit         String         @default("pcs")
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  orderItems   OrderItem[]
-  purchaseItems PurchaseItem[]
+  id               String                 @id @default(cuid())
+  sku              String                 @unique
+  name             String
+  description      String?
+  categoryId       String?
+  category         Category?              @relation(fields: [categoryId], references: [id])
+  stock            Int                    @default(0)
+  reorderLevel     Int                    @default(10)
+  costPrice        Float
+  salePrice        Float
+  unit             String                 @default("pcs")
+  hsn              String?
+  gstRate          Float                  @default(0)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  orderItems       OrderItem[]
+  purchaseItems    PurchaseItem[]
+  quotationItems   QuotationItem[]
+  boms             Bom[]
+  bomComponents    BomComponent[]
+  productionOrders ProductionOrder[]
+  materialIssues   MaterialIssue[]
+  inventoryTxns    InventoryTransaction[]
 }
 
 model Customer {
-  id        String    @id @default(cuid())
-  name      String
-  email     String?
-  phone     String?
-  address   String?
-  city      String?
-  gstin     String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  orders    Order[]
-  invoices  Invoice[]
+  id         String      @id @default(cuid())
+  name       String
+  email      String?
+  phone      String?
+  address    String?
+  city       String?
+  gstin      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  orders     Order[]
+  invoices   Invoice[]
+  quotations Quotation[]
 }
 
 model Supplier {
@@ -75,21 +85,22 @@ model Supplier {
 }
 
 model Order {
-  id         String      @id @default(cuid())
-  number     String      @unique
-  customerId String
-  customer   Customer    @relation(fields: [customerId], references: [id])
-  date       DateTime    @default(now())
-  status     String      @default("Pending") // Pending, Confirmed, Shipped, Delivered, Cancelled
-  subtotal   Float
-  discount   Float       @default(0)
-  tax        Float       @default(0)
-  total      Float
-  notes      String?
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  items      OrderItem[]
-  invoice    Invoice?
+  id               String            @id @default(cuid())
+  number           String            @unique
+  customerId       String
+  customer         Customer          @relation(fields: [customerId], references: [id])
+  date             DateTime          @default(now())
+  status           String            @default("Pending") // Pending, Confirmed, Shipped, Delivered, Cancelled
+  subtotal         Float
+  discount         Float             @default(0)
+  tax              Float             @default(0)
+  total            Float
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  items            OrderItem[]
+  invoice          Invoice?
+  productionOrders ProductionOrder[]
 }
 
 model OrderItem {
@@ -144,17 +155,17 @@ model Invoice {
 }
 
 model Employee {
-  id        String   @id @default(cuid())
-  name      String
-  email     String?
-  phone     String?
+  id         String   @id @default(cuid())
+  name       String
+  email      String?
+  phone      String?
   department String
-  role      String
-  salary    Float
-  status    String   @default("Active") // Active, On Leave, Inactive
-  joinDate  DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role       String
+  salary     Float
+  status     String   @default("Active") // Active, On Leave, Inactive
+  joinDate   DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model Expense {
@@ -171,4 +182,181 @@ model Setting {
   id    String @id @default(cuid())
   key   String @unique
   value String
+}
+
+/**
+ * ---------------- CRM ----------------
+ */
+
+model Lead {
+  id          String         @id @default(cuid())
+  name        String
+  company     String?
+  email       String?
+  phone       String?
+  source      String         @default("Website") // Website, Referral, Social, Cold Call, Exhibition, Other
+  status      String         @default("New") // New, Contacted, Qualified, Proposal, Negotiation, Won, Lost
+  priority    String         @default("Medium") // Low, Medium, High
+  assigneeId  String?
+  assignee    User?          @relation(fields: [assigneeId], references: [id])
+  followUpAt  DateTime?
+  notes       String?
+  customerId  String?
+  convertedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  activities  LeadActivity[]
+
+  @@index([status])
+  @@index([followUpAt])
+}
+
+model LeadActivity {
+  id        String    @id @default(cuid())
+  leadId    String
+  lead      Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  kind      String    @default("Note") // Call, Meeting, Email, Task, Note
+  note      String
+  dueAt     DateTime?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/**
+ * ---------------- Quotations ----------------
+ */
+
+model Quotation {
+  id         String          @id @default(cuid())
+  number     String          @unique
+  customerId String
+  customer   Customer        @relation(fields: [customerId], references: [id])
+  date       DateTime        @default(now())
+  validUntil DateTime?
+  status     String          @default("Draft") // Draft, Sent, Approved, Rejected, Converted
+  subtotal   Float
+  discount   Float           @default(0)
+  tax        Float           @default(0)
+  total      Float
+  terms      String?
+  notes      String?
+  orderId    String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  items      QuotationItem[]
+
+  @@index([status])
+  @@index([customerId])
+}
+
+model QuotationItem {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  qty         Int
+  price       Float
+  total       Float
+}
+
+/**
+ * ---------------- Manufacturing ----------------
+ */
+
+model Bom {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  name             String
+  productId        String
+  product          Product           @relation(fields: [productId], references: [id])
+  version          Int               @default(1)
+  status           String            @default("Draft") // Draft, Approved
+  yieldQty         Float             @default(1)
+  laborCost        Float             @default(0)
+  machineCost      Float             @default(0)
+  overheadCost     Float             @default(0)
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  components       BomComponent[]
+  productionOrders ProductionOrder[]
+}
+
+model BomComponent {
+  id         String  @id @default(cuid())
+  bomId      String
+  bom        Bom     @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  qtyPerUnit Float
+  scrapPct   Float   @default(0)
+
+  @@unique([bomId, productId])
+}
+
+model ProductionOrder {
+  id           String              @id @default(cuid())
+  number       String              @unique
+  productId    String
+  product      Product             @relation(fields: [productId], references: [id])
+  bomId        String?
+  bom          Bom?                @relation(fields: [bomId], references: [id])
+  orderId      String?
+  salesOrder   Order?              @relation(fields: [orderId], references: [id])
+  qty          Float
+  completedQty Float               @default(0)
+  stage        String              @default("Planned") // Planned, MaterialRequested, MaterialIssued, ProductionStarted, InProgress, QualityInspection, ProductionCompleted, FinishedGoodsReceived
+  workCenter   String?
+  dueDate      DateTime?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  notes        String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  issues       MaterialIssue[]
+  inspections  QualityInspection[]
+
+  @@index([stage])
+  @@index([productId])
+}
+
+model MaterialIssue {
+  id                String          @id @default(cuid())
+  productionOrderId String
+  productionOrder   ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product         @relation(fields: [productId], references: [id])
+  qty               Float
+  note              String?
+  createdAt         DateTime        @default(now())
+}
+
+model QualityInspection {
+  id                String          @id @default(cuid())
+  productionOrderId String
+  productionOrder   ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  kind              String          @default("Finished") // InProcess, Finished
+  passed            Boolean
+  rejectionReason   String?
+  inspector         String?
+  createdAt         DateTime        @default(now())
+}
+
+/**
+ * ---------------- Inventory ledger ----------------
+ */
+
+model InventoryTransaction {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  delta     Int
+  reason    String
+  refId     String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([reason])
 }

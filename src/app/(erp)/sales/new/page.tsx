@@ -3,10 +3,14 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { PageHeader, Card, btnSecondary } from "@/components/ui";
 import OrderForm from "@/components/OrderForm";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewOrderPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
   const [customers, products] = await Promise.all([
     db.customer.findMany({ orderBy: { name: "asc" } }),
     db.product.findMany({ orderBy: { name: "asc" } }),

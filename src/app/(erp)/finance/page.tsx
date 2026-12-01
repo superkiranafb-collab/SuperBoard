@@ -15,10 +15,14 @@ import {
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { recordPayment, createExpense, deleteExpense } from "@/lib/actions";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function FinancePage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "finance")) redirect("/dashboard"); }
   const [invoices, expenses] = await Promise.all([
     db.invoice.findMany({
       include: { customer: true },

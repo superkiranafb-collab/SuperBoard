@@ -15,10 +15,14 @@ import {
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { updatePurchaseStatus, deletePurchase } from "@/lib/actions";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function PurchasesPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "purchases")) redirect("/dashboard"); }
   const purchases = await db.purchaseOrder.findMany({
     include: { supplier: true, _count: { select: { items: true } } },
     orderBy: { date: "desc" },

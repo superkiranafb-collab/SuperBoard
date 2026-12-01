@@ -12,10 +12,14 @@ import {
   EmptyState,
   NewButton,
 } from "@/components/ui";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function SalesPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
   const orders = await db.order.findMany({
     include: { customer: true, _count: { select: { items: true } } },
     orderBy: { date: "desc" },

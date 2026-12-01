@@ -1,0 +1,79 @@
+# BUILD STATUS — Sales CRM + Manufacturing ERP upgrade
+
+Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superboard-cyan.vercel.app
+
+## Ground rules honoured
+- Neon production schema changes are **additive only** (new tables + nullable/defaulted columns).
+- No demo/fake data was seeded. Production keeps only the real rows that already existed.
+- Existing working modules preserved; all new modules mounted under `(erp)/` with server-side RBAC.
+
+## References
+- PRD PDF / walkthrough video / dashboard image were NOT in the workspace. Visuals follow the
+  existing redesigned app (white cards, pastel `#F3F4F8` canvas, black pill sidebar — matches the
+  supplied dashboard style) and the written spec.
+
+## Phase 1 — Shell, RBAC, trackers ✅
+- `src/lib/permissions.ts` — 12 roles (Admin, Manager, Sales, Purchase, Inventory, Production, QC,
+  Accounts, Dispatch, Super Stockist, Distributor, Staff) × 12 modules, `assertAccess()` enforced in
+  **every** server action (existing `actions.ts` patched: 26 guards) and on **every page** (module
+  pages redirect to /dashboard when the role lacks access).
+- Sidebar: role-gated sections — CRM (Leads, Pipeline), Sales (Orders, Quotations, Purchases,
+  Products & SKU), Manufacturing (Overview, BOMs, Production Orders), Directory, Performance.
+  Settings footer link hidden for non-Admins. Server-side guards still apply even if a URL is typed in.
+- Settings → Users: role dropdown now offers all 12 roles.
+
+## Phase 2 — CRM ✅
+- Leads: list with search/status filter/pagination + KPI cards; New lead form; detail page with
+  editable fields, status/priority/source, follow-up date; activity timeline (Call/Meeting/Email/Task/Note)
+  with complete/delete; one-click **Convert to customer** (creates Customer, marks lead Won, logs activity).
+- Pipeline Kanban: HTML5 drag & drop across New→Contacted→Qualified→Proposal→Negotiation→Won→Lost;
+  optimistic UI; server action `moveLead` validates stage server-side.
+
+## Phase 3 — Quotations ✅
+- Quotation builder (line items, discount %, GST %); live totals; list with status filter chips
+  (Draft/Sent/Approved/Rejected/Converted); detail view with totals, print.
+- Workflow: Draft → Sent → Approved/Rejected (approval restricted to Admin/Manager) →
+  **Convert to sales order** (creates Order + Invoice, decrements stock, writes inventory ledger,
+  marks quotation Converted). Converted quotations cannot be deleted.
+- Known gap: quotation PDF is print-to-PDF via browser (no server PDF engine yet).
+
+## Phase 4 — Inventory & purchasing (widened ledger) ✅(partial)
+- New `InventoryTransaction` ledger (productId, delta, reason, refId, note). Manufacturing issues,
+  production receipts, and quotation→order conversions all write ledger rows.
+- NOT YET: sales-order and purchase-receipt stock movements from the legacy flows do not write
+  ledger rows yet (planned next phase).
+
+## Phase 5 — Manufacturing ✅
+- BOM: list/create/detail with component lines (qty/unit, scrap %, rate), batch cost rollup
+  (material + labor + machine + overhead) → cost/unit vs sale price → margin per unit. Approve/Draft
+  gated to Admin/Manager. Delete blocked while used by a production order.
+- Production Orders: 8 stages — Planned → MaterialRequested → MaterialIssued → ProductionStarted →
+  InProgress → QualityInspection → ProductionCompleted → FinishedGoodsReceived — with stage pipeline UI.
+- **Issue BOM materials**: computes requirement incl. scrap, fails fast on stock shortage (nothing
+  written), decrements stock, writes MaterialIssue + ledger rows, advances stage.
+- QC: pass/fail inspections with rejection reason; history on the order.
+- Finished goods receipt: increments FG stock + ledger, sets completedAt, closes order.
+- Sales-order linkage supported (orderId on the production order).
+
+## Phase 6 — Distribution (Super Stockist / Distributor / Retailer) — NOT STARTED
+## Phase 7 — Reports/analytics/testing — PARTIAL
+- tsc clean, production build clean; RBAC verified by code + redirected pages; end-to-end workflow
+  verified against the live DB with isolated TEST-* rows, then removed (production left with 1 product,
+  2 customers, 1 user exactly as before).
+- NOT YET: automated test runner, GST/aging report formats, exports for new modules (CsvButton can be
+  dropped in), distribution portals, role-specific dashboards beyond RBAC gating.
+
+## Verification log (2026-11-30)
+- `prisma db push` — additive, applied to Neon production (new tables: Lead, LeadActivity, Quotation,
+  QuotationItem, Bom, BomComponent, ProductionOrder, MaterialIssue, QualityInspection, InventoryTransaction).
+- `pnpm build` — clean. Local :3000 serves new build; `/leads`, `/leads/pipeline`, `/quotations`,
+  `/manufacturing`, BOM/PO pages all 200 for admin; auth redirects intact.
+- E2E (isolated TEST rows, deleted after): BOM issue 6 kg (100→94), negative-stock guard threw,
+  FG receipt (3), quotation→order conversion decremented stock, cleanup verified — DB back to prior state.
+
+## Known limitations (honest list)
+- Sales/purchase legacy flows don't write the ledger yet.
+- Kanban drag & drop is mouse-only (no touch).
+- Distribution hierarchy, territory scoping, and dedicated role dashboards not built.
+- No automated test suite; verification is build + typecheck + scripted E2E + manual page checks.
+- Quotations: print-to-PDF only; no e-invoice/proforma/challan/returns/credit-notes yet.

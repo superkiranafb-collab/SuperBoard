@@ -6,6 +6,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
+import { assertAccess, type Module } from "@/lib/permissions";
+
+async function guard(module: Module) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  assertAccess(session.role, module);
+}
 
 function str(formData: FormData, key: string) {
   return String(formData.get(key) || "").trim();
@@ -31,6 +38,7 @@ export async function logoutAction() {
 /* -------------------------------- Products ------------------------------- */
 
 export async function createProduct(formData: FormData) {
+  await guard("inventory");
   const categoryId = str(formData, "categoryId") || null;
   await db.product.create({
     data: {
@@ -51,6 +59,7 @@ export async function createProduct(formData: FormData) {
 }
 
 export async function updateProduct(formData: FormData) {
+  await guard("inventory");
   const id = str(formData, "id");
   const categoryId = str(formData, "categoryId") || null;
   await db.product.update({
@@ -73,6 +82,7 @@ export async function updateProduct(formData: FormData) {
 }
 
 export async function deleteProduct(formData: FormData) {
+  await guard("inventory");
   const id = str(formData, "id");
   await db.product.delete({ where: { id } });
   revalidatePath("/inventory");
@@ -80,6 +90,7 @@ export async function deleteProduct(formData: FormData) {
 }
 
 export async function createCategory(formData: FormData) {
+  await guard("inventory");
   const name = str(formData, "name");
   if (!name) return;
   await db.category.create({
@@ -89,6 +100,7 @@ export async function createCategory(formData: FormData) {
 }
 
 export async function deleteCategory(formData: FormData) {
+  await guard("inventory");
   const id = str(formData, "id");
   await db.category.delete({ where: { id } });
   revalidatePath("/inventory");
@@ -97,6 +109,7 @@ export async function deleteCategory(formData: FormData) {
 /* -------------------------------- Customers ------------------------------ */
 
 export async function createCustomer(formData: FormData) {
+  await guard("sales");
   await db.customer.create({
     data: {
       name: str(formData, "name"),
@@ -112,6 +125,7 @@ export async function createCustomer(formData: FormData) {
 }
 
 export async function updateCustomer(formData: FormData) {
+  await guard("sales");
   const id = str(formData, "id");
   await db.customer.update({
     where: { id },
@@ -129,6 +143,7 @@ export async function updateCustomer(formData: FormData) {
 }
 
 export async function deleteCustomer(formData: FormData) {
+  await guard("sales");
   const id = str(formData, "id");
   await db.customer.delete({ where: { id } });
   revalidatePath("/customers");
@@ -137,6 +152,7 @@ export async function deleteCustomer(formData: FormData) {
 /* -------------------------------- Suppliers ------------------------------ */
 
 export async function createSupplier(formData: FormData) {
+  await guard("purchases");
   await db.supplier.create({
     data: {
       name: str(formData, "name"),
@@ -152,6 +168,7 @@ export async function createSupplier(formData: FormData) {
 }
 
 export async function updateSupplier(formData: FormData) {
+  await guard("purchases");
   const id = str(formData, "id");
   await db.supplier.update({
     where: { id },
@@ -169,6 +186,7 @@ export async function updateSupplier(formData: FormData) {
 }
 
 export async function deleteSupplier(formData: FormData) {
+  await guard("purchases");
   const id = str(formData, "id");
   await db.supplier.delete({ where: { id } });
   revalidatePath("/suppliers");
@@ -177,6 +195,7 @@ export async function deleteSupplier(formData: FormData) {
 /* -------------------------------- Employees ------------------------------ */
 
 export async function createEmployee(formData: FormData) {
+  await guard("employees");
   await db.employee.create({
     data: {
       name: str(formData, "name"),
@@ -194,6 +213,7 @@ export async function createEmployee(formData: FormData) {
 }
 
 export async function updateEmployee(formData: FormData) {
+  await guard("employees");
   const id = str(formData, "id");
   await db.employee.update({
     where: { id },
@@ -213,6 +233,7 @@ export async function updateEmployee(formData: FormData) {
 }
 
 export async function deleteEmployee(formData: FormData) {
+  await guard("employees");
   const id = str(formData, "id");
   await db.employee.delete({ where: { id } });
   revalidatePath("/employees");
@@ -223,6 +244,7 @@ export async function deleteEmployee(formData: FormData) {
 type LineItem = { productId: string; qty: number; price: number };
 
 export async function createOrder(formData: FormData) {
+  await guard("sales");
   const customerId = str(formData, "customerId");
   const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
   const discountPct = num(formData, "discount");
@@ -296,6 +318,7 @@ export async function createOrder(formData: FormData) {
 }
 
 export async function updateOrderStatus(formData: FormData) {
+  await guard("sales");
   const id = str(formData, "id");
   const status = str(formData, "status");
   const order = await db.order.findUnique({
@@ -323,6 +346,7 @@ export async function updateOrderStatus(formData: FormData) {
 }
 
 export async function deleteOrder(formData: FormData) {
+  await guard("sales");
   const id = str(formData, "id");
   const order = await db.order.findUnique({
     where: { id },
@@ -350,6 +374,7 @@ export async function deleteOrder(formData: FormData) {
 /* -------------------------------- Purchases ------------------------------ */
 
 export async function createPurchase(formData: FormData) {
+  await guard("purchases");
   const supplierId = str(formData, "supplierId");
   const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
   const notes = str(formData, "notes") || null;
@@ -379,6 +404,7 @@ export async function createPurchase(formData: FormData) {
 }
 
 export async function updatePurchaseStatus(formData: FormData) {
+  await guard("purchases");
   const id = str(formData, "id");
   const status = str(formData, "status");
   const po = await db.purchaseOrder.findUnique({
@@ -405,6 +431,7 @@ export async function updatePurchaseStatus(formData: FormData) {
 }
 
 export async function deletePurchase(formData: FormData) {
+  await guard("purchases");
   const id = str(formData, "id");
   await db.purchaseOrder.delete({ where: { id } });
   revalidatePath("/purchases");
@@ -413,6 +440,7 @@ export async function deletePurchase(formData: FormData) {
 /* ---------------------------------- Finance ------------------------------ */
 
 export async function recordPayment(formData: FormData) {
+  await guard("finance");
   const invoiceId = str(formData, "invoiceId");
   const amount = num(formData, "amount");
   const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
@@ -429,6 +457,7 @@ export async function recordPayment(formData: FormData) {
 }
 
 export async function createExpense(formData: FormData) {
+  await guard("finance");
   await db.expense.create({
     data: {
       title: str(formData, "title"),
@@ -443,6 +472,7 @@ export async function createExpense(formData: FormData) {
 }
 
 export async function deleteExpense(formData: FormData) {
+  await guard("finance");
   const id = str(formData, "id");
   await db.expense.delete({ where: { id } });
   revalidatePath("/finance");
@@ -452,6 +482,7 @@ export async function deleteExpense(formData: FormData) {
 /* ---------------------------------- Users -------------------------------- */
 
 export async function createUser(formData: FormData) {
+  await guard("settings");
   const email = str(formData, "email").toLowerCase();
   const password = str(formData, "password");
   const hashed = await bcrypt.hash(password, 10);
@@ -467,6 +498,7 @@ export async function createUser(formData: FormData) {
 }
 
 export async function deleteUser(formData: FormData) {
+  await guard("settings");
   const id = str(formData, "id");
   const session = await getSession();
   if (session && session.id === id) return; // cannot delete self
@@ -493,6 +525,7 @@ export async function changePassword(formData: FormData) {
 /* --------------------------------- Settings ------------------------------ */
 
 export async function updateSettings(formData: FormData) {
+  await guard("settings");
   const keys = [
     "company_name",
     "company_email",

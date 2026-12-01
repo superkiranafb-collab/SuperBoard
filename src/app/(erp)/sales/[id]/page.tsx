@@ -18,6 +18,9 @@ import {
 import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
 import { updateOrderStatus, deleteOrder, recordPayment } from "@/lib/actions";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,7 @@ export default async function OrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
   const { id } = await params;
   const order = await db.order.findUnique({
     where: { id },

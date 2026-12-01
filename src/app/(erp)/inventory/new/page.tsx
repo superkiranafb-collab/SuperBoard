@@ -3,10 +3,14 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { createProduct } from "@/lib/actions";
 import { PageHeader, Card, Field, inputClass, btnPrimary, btnSecondary } from "@/components/ui";
+import { canAccess } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewProductPage() {
+  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "inventory")) redirect("/dashboard"); }
   const categories = await db.category.findMany({ orderBy: { name: "asc" } });
 
   return (
