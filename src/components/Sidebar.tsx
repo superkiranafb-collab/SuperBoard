@@ -24,6 +24,7 @@ import {
   ListTree,
   ClipboardCheck,
   CalendarCheck2,
+  Sparkles,
 } from "lucide-react";
 import { cn, initials } from "@/lib/utils";
 import type { SessionUser } from "@/lib/auth";
@@ -120,6 +121,9 @@ export default function Sidebar({
       : []),
     ...(can("reports")
       ? [{ href: "/reports", label: "Reports", icon: BarChart3 }]
+      : []),
+    ...(can("ai")
+      ? [{ href: "/ai", label: "AI Insights", icon: Sparkles }]
       : []),
   ];
 

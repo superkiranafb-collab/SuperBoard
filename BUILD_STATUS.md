@@ -150,3 +150,19 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
   - Customers: top customers by spend in range, new vs active vs total.
   - Team & Attendance: attendance summary in range + sales-vs-target per member.
   - Every section exports CSV. Pure server-side, no recharts. Verified all 5 tabs return expected sections.
+
+## AI Insights module (2026-11-30) ✅
+- NEW module at /ai (sidebar: Performance → AI Insights; RBAC module "ai": Admin/Manager/Sales/Accounts).
+- Local statistical AI engine (src/lib/forecast.ts) — NO external AI dependency (Neon AI Gateway stays 403
+  paid_plan_required); everything computed in-process on live Postgres data.
+  - 26-week revenue series; three models backtested (WMA4 / linear TREND / 50-50 BLEND); winner by
+    one-step-ahead MAE; ±1.28σ residual band (~80% confidence); next-30/90-day projections; low-confidence
+    flag when <8 non-zero weeks. Hand-rolled SVG forecast chart (no recharts).
+  - AI Smart Restock: per-SKU 30-day projected demand (mean of last 4 weeks ×30/7), days of cover,
+    suggested reorder qty with 25% safety buffer; CSV export.
+  - Rule-driven natural-language insights (src/lib/insights.ts): revenue/AOV momentum, best weekday,
+    product concentration, pending-order aging, unpaid receivables, low stock, absenteeism, churn risk.
+  - "Ask your ERP" box: NL Q&A over live data via deterministic intent matching (server action askAi) —
+    verified over HTTP (Next-Action) with real answers (revenue, low stock→ATTA 30kg, forecast caveat).
+- Dashboard AiInsightsCard idle state now links to /ai. Neon Gateway card untouched (activates if org buys credits).
+- Production verified: page 200, all sections render, empty-state handling for zero-order DB confirmed.

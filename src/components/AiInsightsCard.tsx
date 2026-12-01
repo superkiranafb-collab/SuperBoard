@@ -61,6 +61,11 @@ export default function AiInsightsCard({ className = "" }: { className?: string 
           <p className="text-[13px] text-ink-500 leading-relaxed">
             Ask the gateway for the one thing this month tells you. Your live
             revenue, orders and stock data go in; a short verdict comes out.
+            Meanwhile, the{" "}
+            <a href="/ai" className="font-bold text-ink-900 hover:underline">
+              AI Insights page
+            </a>{" "}
+            runs forecasting and restock analysis locally, no credits needed.
           </p>
         )}
         {state.kind === "loading" && (
