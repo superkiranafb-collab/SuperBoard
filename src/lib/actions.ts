@@ -108,16 +108,80 @@ export async function deleteCategory(formData: FormData) {
 
 /* -------------------------------- Customers ------------------------------ */
 
+async function nextCustomerCode() {
+  const count = await db.customer.count();
+  for (let i = count + 1; i < count + 10000; i++) {
+    const code = `CUS${String(i).padStart(8, "0")}`;
+    const exists = await db.customer.findUnique({ where: { customerCode: code } });
+    if (!exists) return code;
+  }
+  return `CUS${String(Date.now()).slice(-8)}`;
+}
+
+async function validRef(model: "employee" | "customer", id: string | null) {
+  if (!id) return null;
+  const row =
+    model === "employee"
+      ? await db.employee.findUnique({ where: { id }, select: { id: true } })
+      : await db.customer.findUnique({ where: { id }, select: { id: true } });
+  return row?.id ?? null;
+}
+
+async function validProductIds(formData: FormData): Promise<string[]> {
+  try {
+    const ids = JSON.parse(str(formData, "preferredProductIds") || "[]") as string[];
+    if (!Array.isArray(ids)) return [];
+    const rows = await db.product.findMany({
+      where: { id: { in: ids.slice(0, 50) } },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  } catch {
+    return [];
+  }
+}
+
+function customerDataFromForm(formData: FormData) {
+  const bool = (key: string) => {
+    const v = str(formData, key).toLowerCase();
+    return v === "on" || v === "true" || v === "1";
+  };
+  return {
+    name: str(formData, "name"),
+    shopOwnerName: str(formData, "shopOwnerName") || null,
+    shopName: str(formData, "shopName") || null,
+    email: str(formData, "email") || null,
+    phone: str(formData, "phone") || null,
+    mobile: str(formData, "mobile") || null,
+    address: str(formData, "address") || null,
+    city: str(formData, "city") || null,
+    territory: str(formData, "territory") || null,
+    gstin: str(formData, "gstin") || null,
+    beat: str(formData, "beat") || null,
+    creditLimit: num(formData, "creditLimit"),
+    active: bool("active"),
+    isDistributor: bool("isDistributor"),
+    notes: str(formData, "notes") || null,
+  };
+}
+
 export async function createCustomer(formData: FormData) {
   await guard("sales");
+  const data = customerDataFromForm(formData);
+  if (!data.name || !data.shopName || !data.phone) {
+    throw new Error("Customer Name, Shop Name and Phone Number are required.");
+  }
+  const salesmanId = await validRef("employee", str(formData, "assignedSalesmanId") || null);
+  const distributorId = await validRef("customer", str(formData, "assignedDistributorId") || null);
+  const preferredIds = await validProductIds(formData);
+
   await db.customer.create({
     data: {
-      name: str(formData, "name"),
-      email: str(formData, "email") || null,
-      phone: str(formData, "phone") || null,
-      address: str(formData, "address") || null,
-      city: str(formData, "city") || null,
-      gstin: str(formData, "gstin") || null,
+      ...data,
+      customerCode: await nextCustomerCode(),
+      assignedSalesmanId: salesmanId,
+      assignedDistributorId: distributorId,
+      preferredProducts: { connect: preferredIds.map((id) => ({ id })) },
     },
   });
   revalidatePath("/customers");
@@ -127,15 +191,23 @@ export async function createCustomer(formData: FormData) {
 export async function updateCustomer(formData: FormData) {
   await guard("sales");
   const id = str(formData, "id");
+  const data = customerDataFromForm(formData);
+  if (!data.name || !data.shopName || !data.phone) {
+    throw new Error("Customer Name, Shop Name and Phone Number are required.");
+  }
+  const salesmanId = await validRef("employee", str(formData, "assignedSalesmanId") || null);
+  const distributorId = await validRef("customer", str(formData, "assignedDistributorId") || null);
+  // A customer cannot be their own distributor.
+  const distributor = distributorId === id ? null : distributorId;
+  const preferredIds = await validProductIds(formData);
+
   await db.customer.update({
     where: { id },
     data: {
-      name: str(formData, "name"),
-      email: str(formData, "email") || null,
-      phone: str(formData, "phone") || null,
-      address: str(formData, "address") || null,
-      city: str(formData, "city") || null,
-      gstin: str(formData, "gstin") || null,
+      ...data,
+      assignedSalesmanId: salesmanId,
+      assignedDistributorId: distributor,
+      preferredProducts: { set: preferredIds.map((pid) => ({ id: pid })) },
     },
   });
   revalidatePath("/customers");

@@ -10,6 +10,7 @@ import {
   Td,
   EmptyState,
   NewButton,
+  StatusBadge,
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
 import { deleteCustomer } from "@/lib/actions";
@@ -22,8 +23,11 @@ export const dynamic = "force-dynamic";
 export default async function CustomersPage() {
   { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
   const customers = await db.customer.findMany({
-    include: { orders: { where: { status: { not: "Cancelled" } } } },
-    orderBy: { name: "asc" },
+    include: {
+      orders: { where: { status: { not: "Cancelled" } } },
+      assignedSalesman: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
   });
 
   return (
@@ -46,6 +50,9 @@ export default async function CustomersPage() {
               <Th>Customer</Th>
               <Th>Contact</Th>
               <Th>City</Th>
+              <Th>Salesman</Th>
+              <Th>Credit limit</Th>
+              <Th>Status</Th>
               <Th>Orders</Th>
               <Th className="text-right">Total spent</Th>
               <Th className="text-right">Actions</Th>
@@ -57,14 +64,23 @@ export default async function CustomersPage() {
               return (
                 <tr key={c.id} className="hover:bg-canvas/60">
                   <Td>
-                    <p className="font-semibold text-ink-900">{c.name}</p>
-                    {c.gstin && <p className="text-xs text-ink-500">GSTIN {c.gstin}</p>}
+                    <p className="font-semibold text-ink-900">{c.shopName || c.name}</p>
+                    <p className="text-xs text-ink-500">
+                      {c.customerCode || "—"} · {c.name}
+                    </p>
                   </Td>
                   <Td>
-                    <p>{c.email || "—"}</p>
-                    <p className="text-xs text-ink-500">{c.phone || ""}</p>
+                    <p>{c.phone || "—"}</p>
+                    <p className="text-xs text-ink-500">{c.email || c.mobile || ""}</p>
                   </Td>
                   <Td>{c.city || "—"}</Td>
+                  <Td className="text-ink-600 text-xs">{c.assignedSalesman?.name || "—"}</Td>
+                  <Td className="text-ink-600">
+                    {c.creditLimit > 0 ? formatCurrency(c.creditLimit) : "—"}
+                  </Td>
+                  <Td>
+                    <StatusBadge status={c.active ? "Active" : "Inactive"} />
+                  </Td>
                   <Td>{c.orders.length}</Td>
                   <Td className="text-right font-bold">{formatCurrency(spent)}</Td>
                   <Td>

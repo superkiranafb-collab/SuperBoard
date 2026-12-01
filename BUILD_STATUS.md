@@ -91,3 +91,16 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
 - Distribution hierarchy, territory scoping, and dedicated role dashboards not built.
 - No automated test suite; verification is build + typecheck + scripted E2E + manual page checks.
 - Quotations: print-to-PDF only; no e-invoice/proforma/challan/returns/credit-notes yet.
+
+## Customers module upgrade (2026-11-30) ✅
+- Additive Customer fields: customerCode (unique, auto CUS########), shopOwnerName, shopName, mobile,
+  territory, beat, assignedSalesman→Employee, assignedDistributor→Customer (self-relation,
+  isDistributor flag), preferredProducts (implicit M-N), creditLimit, active, isDistributor, notes.
+- Customer form rebuilt to spec: header with Customer ID preview + Active Status toggle,
+  sections — Basic Information (Customer Name*, Shop Owner Name, Shop Details: Shop Name*, GST,
+  Address, Town/City, Territory), Contact Information (Phone*, Mobile, Email), Beat & Assignment
+  (Beat, Salesman, Distributor), Preferred Products (select-to-add chips), Credit Limit (₹), Notes,
+  Cancel / Add Customer. New code preview CUS00000003/4 style honoured.
+- Shared CustomerForm component used by New + Edit; list shows code, shop, salesman, credit limit, Active badge.
+- Verified end-to-end via form POST round-trip (CUS00000004, links, preferred product, credit limit),
+  TEST rows removed — production back to 2 customers / 2 employees / 1 product.

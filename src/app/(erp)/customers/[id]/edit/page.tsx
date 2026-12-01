@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { updateCustomer } from "@/lib/actions";
 import { PageHeader, Card, btnSecondary } from "@/components/ui";
-import { PartyForm } from "@/components/forms";
+import CustomerForm from "@/components/CustomerForm";
 import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -16,9 +16,30 @@ export default async function EditCustomerPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
+  const _session = await getSession();
+  if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard");
+
   const { id } = await params;
-  const customer = await db.customer.findUnique({ where: { id } });
+  const [customer, salesmen, distributors, products] = await Promise.all([
+    db.customer.findUnique({
+      where: { id },
+      include: { preferredProducts: { select: { id: true } } },
+    }),
+    db.employee.findMany({
+      where: { status: "Active" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, department: true },
+    }),
+    db.customer.findMany({
+      where: { isDistributor: true, active: true, NOT: { id } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.product.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, sku: true },
+    }),
+  ]);
   if (!customer) notFound();
 
   return (
@@ -26,19 +47,25 @@ export default async function EditCustomerPage({
       <PageHeader
         eyebrow="Directory"
         title={`Edit ${customer.name}`}
-        subtitle="Update customer details"
+        subtitle={customer.customerCode ? `Customer ID ${customer.customerCode}` : "Customer details"}
         action={
           <Link href="/customers" className={btnSecondary}>
             <ArrowLeft size={16} /> Back to customers
           </Link>
         }
       />
-      <Card className="p-6 max-w-3xl">
-        <PartyForm
+      <Card className="p-6 max-w-4xl">
+        <CustomerForm
           action={updateCustomer}
-          values={customer}
           cancelHref="/customers"
           submitLabel="Save changes"
+          salesmen={salesmen}
+          distributors={distributors}
+          products={products}
+          values={{
+            ...customer,
+            preferredProductIds: customer.preferredProducts.map((p) => p.id),
+          }}
         />
       </Card>
     </div>

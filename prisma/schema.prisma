@@ -31,44 +31,64 @@ model Category {
 }
 
 model Product {
-  id               String                 @id @default(cuid())
-  sku              String                 @unique
-  name             String
-  description      String?
-  categoryId       String?
-  category         Category?              @relation(fields: [categoryId], references: [id])
-  stock            Int                    @default(0)
-  reorderLevel     Int                    @default(10)
-  costPrice        Float
-  salePrice        Float
-  unit             String                 @default("pcs")
-  hsn              String?
-  gstRate          Float                  @default(0)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
-  orderItems       OrderItem[]
-  purchaseItems    PurchaseItem[]
-  quotationItems   QuotationItem[]
-  boms             Bom[]
-  bomComponents    BomComponent[]
-  productionOrders ProductionOrder[]
-  materialIssues   MaterialIssue[]
-  inventoryTxns    InventoryTransaction[]
+  id                   String                 @id @default(cuid())
+  sku                  String                 @unique
+  name                 String
+  description          String?
+  categoryId           String?
+  category             Category?              @relation(fields: [categoryId], references: [id])
+  stock                Int                    @default(0)
+  reorderLevel         Int                    @default(10)
+  costPrice            Float
+  salePrice            Float
+  unit                 String                 @default("pcs")
+  hsn                  String?
+  gstRate              Float                  @default(0)
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  orderItems           OrderItem[]
+  purchaseItems        PurchaseItem[]
+  quotationItems       QuotationItem[]
+  boms                 Bom[]
+  bomComponents        BomComponent[]
+  productionOrders     ProductionOrder[]
+  materialIssues       MaterialIssue[]
+  inventoryTxns        InventoryTransaction[]
+  preferredByCustomers Customer[]             @relation("CustomerPreferredProducts")
 }
 
 model Customer {
-  id         String      @id @default(cuid())
-  name       String
-  email      String?
-  phone      String?
-  address    String?
-  city       String?
-  gstin      String?
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  orders     Order[]
-  invoices   Invoice[]
-  quotations Quotation[]
+  id                    String      @id @default(cuid())
+  customerCode          String?     @unique
+  name                  String
+  shopOwnerName         String?
+  shopName              String?
+  email                 String?
+  phone                 String?
+  mobile                String?
+  address               String?
+  city                  String?
+  territory             String?
+  gstin                 String?
+  beat                  String?
+  assignedSalesmanId    String?
+  assignedSalesman      Employee?   @relation("CustomerSalesman", fields: [assignedSalesmanId], references: [id])
+  assignedDistributorId String?
+  assignedDistributor   Customer?   @relation("DistributorCustomers", fields: [assignedDistributorId], references: [id])
+  distributorCustomers  Customer[]  @relation("DistributorCustomers")
+  preferredProducts     Product[]   @relation("CustomerPreferredProducts")
+  creditLimit           Float       @default(0)
+  active                Boolean     @default(true)
+  isDistributor         Boolean     @default(false)
+  notes                 String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  orders                Order[]
+  invoices              Invoice[]
+  quotations            Quotation[]
+
+  @@index([assignedSalesmanId])
+  @@index([assignedDistributorId])
 }
 
 model Supplier {
@@ -160,18 +180,19 @@ model Invoice {
 }
 
 model Employee {
-  id         String   @id @default(cuid())
-  name       String
-  email      String?
-  phone      String?
-  department String
-  role       String
-  salary     Float
-  status     String   @default("Active") // Active, On Leave, Inactive
-  joinDate   DateTime @default(now())
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  salesOrders Order[]
+  id                String     @id @default(cuid())
+  name              String
+  email             String?
+  phone             String?
+  department        String
+  role              String
+  salary            Float
+  status            String     @default("Active") // Active, On Leave, Inactive
+  joinDate          DateTime   @default(now())
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  salesOrders       Order[]
+  assignedCustomers Customer[] @relation("CustomerSalesman")
 }
 
 model Expense {
