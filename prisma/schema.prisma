@@ -46,6 +46,9 @@ model Product {
   gstRate              Float                  @default(18)
   imageUrl             String?
   active               Boolean                @default(true)
+  proformaItems        ProformaItem[]
+  challanItems         DeliveryChallanItem[]
+  returnItems          SalesReturnItem[]
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
   orderItems           OrderItem[]
@@ -60,8 +63,8 @@ model Product {
 }
 
 model Customer {
-  id                    String      @id @default(cuid())
-  customerCode          String?     @unique
+  id                    String            @id @default(cuid())
+  customerCode          String?           @unique
   name                  String
   shopOwnerName         String?
   shopName              String?
@@ -74,25 +77,143 @@ model Customer {
   gstin                 String?
   beat                  String?
   assignedSalesmanId    String?
-  assignedSalesman      Employee?   @relation("CustomerSalesman", fields: [assignedSalesmanId], references: [id])
+  assignedSalesman      Employee?         @relation("CustomerSalesman", fields: [assignedSalesmanId], references: [id])
   assignedDistributorId String?
-  assignedDistributor   Customer?   @relation("DistributorCustomers", fields: [assignedDistributorId], references: [id])
-  distributorCustomers  Customer[]  @relation("DistributorCustomers")
-  reportsEmployees      Employee[]  @relation("EmployeeReportsTo")
-  preferredProducts     Product[]   @relation("CustomerPreferredProducts")
-  creditLimit           Float       @default(0)
-  active                Boolean     @default(true)
-  isDistributor         Boolean     @default(false)
-  isSuperStockist       Boolean     @default(false)
+  assignedDistributor   Customer?         @relation("DistributorCustomers", fields: [assignedDistributorId], references: [id])
+  distributorCustomers  Customer[]        @relation("DistributorCustomers")
+  reportsEmployees      Employee[]        @relation("EmployeeReportsTo")
+  proformas             ProformaInvoice[]
+  challans              DeliveryChallan[]
+  salesReturns          SalesReturn[]
+  preferredProducts     Product[]         @relation("CustomerPreferredProducts")
+  creditLimit           Float             @default(0)
+  active                Boolean           @default(true)
+  isDistributor         Boolean           @default(false)
+  isSuperStockist       Boolean           @default(false)
   notes                 String?
-  createdAt             DateTime    @default(now())
-  updatedAt             DateTime    @updatedAt
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
   orders                Order[]
   invoices              Invoice[]
   quotations            Quotation[]
 
   @@index([assignedSalesmanId])
   @@index([assignedDistributorId])
+}
+
+model ProformaInvoice {
+  id         String         @id @default(cuid())
+  number     String         @unique
+  customerId String
+  customer   Customer       @relation(fields: [customerId], references: [id])
+  date       DateTime       @default(now())
+  validUntil DateTime?
+  status     String         @default("Draft") // Draft, Sent, Paid, Converted, Cancelled
+  subtotal   Float
+  discount   Float          @default(0)
+  tax        Float          @default(0)
+  total      Float
+  terms      String?
+  notes      String?
+  orderId    String? // set once converted to an order
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  items      ProformaItem[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model ProformaItem {
+  id         String          @id @default(cuid())
+  proformaId String
+  proforma   ProformaInvoice @relation(fields: [proformaId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product         @relation(fields: [productId], references: [id])
+  qty        Int
+  price      Float
+  total      Float
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  number    String   @unique
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount    Float
+  method    String   @default("UPI") // Cash, UPI, Bank Transfer, Cheque, Credit
+  reference String?
+  notes     String?
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+  @@index([date])
+}
+
+model DeliveryChallan {
+  id         String                @id @default(cuid())
+  number     String                @unique
+  orderId    String? // optional link to the originating order
+  order      Order?                @relation(fields: [orderId], references: [id])
+  customerId String
+  customer   Customer              @relation(fields: [customerId], references: [id])
+  date       DateTime              @default(now())
+  status     String                @default("Dispatched") // Dispatched, Delivered, Cancelled
+  carrier    String? // transport company
+  vehicleNo  String?
+  driverName String?
+  notes      String?
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+  items      DeliveryChallanItem[]
+
+  @@index([customerId])
+  @@index([orderId])
+}
+
+model DeliveryChallanItem {
+  id        String          @id @default(cuid())
+  challanId String
+  challan   DeliveryChallan @relation(fields: [challanId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product         @relation(fields: [productId], references: [id])
+  qty       Int
+  unit      String?
+}
+
+model SalesReturn {
+  id          String            @id @default(cuid())
+  number      String            @unique
+  orderId     String?
+  order       Order?            @relation(fields: [orderId], references: [id])
+  customerId  String
+  customer    Customer          @relation(fields: [customerId], references: [id])
+  date        DateTime          @default(now())
+  status      String            @default("Requested") // Requested, Received, Refunded, Rejected
+  reason      String?
+  subtotal    Float             @default(0)
+  tax         Float             @default(0)
+  total       Float             @default(0)
+  notes       String?
+  restockedAt DateTime? // set when stock was returned to inventory (once)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  items       SalesReturnItem[]
+
+  @@index([customerId])
+  @@index([orderId])
+}
+
+model SalesReturnItem {
+  id          String      @id @default(cuid())
+  returnId    String
+  salesReturn SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product     @relation(fields: [productId], references: [id])
+  qty         Int
+  price       Float
+  total       Float
 }
 
 model Supplier {
@@ -130,6 +251,8 @@ model Order {
   items            OrderItem[]
   invoice          Invoice?
   productionOrders ProductionOrder[]
+  challans         DeliveryChallan[]
+  salesReturns     SalesReturn[]
 }
 
 model OrderItem {
@@ -169,18 +292,19 @@ model PurchaseItem {
 }
 
 model Invoice {
-  id         String   @id @default(cuid())
-  number     String   @unique
-  orderId    String?  @unique
-  order      Order?   @relation(fields: [orderId], references: [id])
+  id         String    @id @default(cuid())
+  number     String    @unique
+  orderId    String?   @unique
+  order      Order?    @relation(fields: [orderId], references: [id])
   customerId String
-  customer   Customer @relation(fields: [customerId], references: [id])
+  customer   Customer  @relation(fields: [customerId], references: [id])
   amount     Float
-  paidAmount Float    @default(0)
-  status     String   @default("Unpaid") // Unpaid, Partial, Paid
+  paidAmount Float     @default(0)
+  status     String    @default("Unpaid") // Unpaid, Partial, Paid
   dueDate    DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  payments   Payment[]
 }
 
 model Employee {

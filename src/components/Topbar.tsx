@@ -38,7 +38,7 @@ export default function Topbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 h-[68px] bg-[#F2F7FD]/85 backdrop-blur-md flex items-center gap-3 px-4 sm:px-6 border-b border-line/60">
+    <header className="erp-topbar sticky top-0 z-20 h-[68px] bg-[#F2F7FD]/85 backdrop-blur-md flex items-center gap-3 px-4 sm:px-6 border-b border-line/60">
       <button
         onClick={onMenu}
         className="lg:hidden w-10 h-10 rounded-xl border border-line bg-white flex items-center justify-center text-ink-600"

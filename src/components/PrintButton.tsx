@@ -1,16 +1,12 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { btnSecondary } from "@/components/ui";
+import { btnPrimary } from "@/components/ui";
 
-export default function PrintButton() {
+export default function PrintButton({ label = "Print" }: { label?: string }) {
   return (
-    <button
-      onClick={() => window.print()}
-      className={btnSecondary}
-      type="button"
-    >
-      <Printer size={16} /> Print
+    <button type="button" onClick={() => window.print()} className={`no-print ${btnPrimary}`}>
+      <Printer size={15} /> {label}
     </button>
   );
 }

@@ -166,3 +166,21 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
     verified over HTTP (Next-Action) with real answers (revenue, low stock→ATTA 30kg, forecast caveat).
 - Dashboard AiInsightsCard idle state now links to /ai. Neon Gateway card untouched (activates if org buys credits).
 - Production verified: page 200, all sections render, empty-state handling for zero-order DB confirmed.
+
+## Orders-section sales documents (2026-11-30) ✅
+Seven sub-modules under a renamed sidebar group "Orders" (was "Sales"): Order, Estimates / Quotation,
+Proforma, Invoice, Payments, Delivery Challan, Sales Return. All sales-RBAC, full list/Add/detail/print flow.
+
+Schema (additive): ProformaInvoice+Item, Payment (PAY), DeliveryChallan+Item (DC), SalesReturn+Item (SR);
+back-relations on Customer/Order/Product/Invoice. Restock semantics: Sales Return → Received restocks stock
+exactly once (restockedAt flag; idempotent). Proforma → converts to Order (reuses order placement: stock
+check+decrement, auto INV, all status) and is marked Converted (blocked from delete/change). Manual invoices
+allowed (customer+amount+due). Payments now write Payment rows (recordPayment reused from finance kept working);
+Payments register page + /payments/new + delete-with-balance-reversal; invoices auto-settle Partial/Paid.
+Challans pre-fill from linked order (?orderId=); Sales Returns pre-fill likewise (?orderId=).
+Print views (co-located /print, Chrome hidden via @media print + .erp-topbar/aside hide) with company header
+from Settings (SUPERKIRANA…, GSTIN blank in settings).
+Verified E2E (TEST customer/product): PF→convert→SO+INV+stock decrement→payment→invoice Paid→return→
+restock idempotent→challan→manual invoice create+delete; print pages 200; all TEST rows removed — production
+back to baseline (0 orders/invoices/payments; 2 customers; 1 product; 2 employees).
+Note: PDF = browser print; GSTIN line prints only when set in Settings. Quotation itself unchanged (no convert).

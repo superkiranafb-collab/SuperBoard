@@ -25,6 +25,11 @@ import {
   ClipboardCheck,
   CalendarCheck2,
   Sparkles,
+  FileSignature,
+  Receipt,
+  Banknote,
+  PackageCheck,
+  Undo2,
 } from "lucide-react";
 import { cn, initials } from "@/lib/utils";
 import type { SessionUser } from "@/lib/auth";
@@ -77,12 +82,21 @@ export default function Sidebar({
       ]
     : [];
 
-  const sales: NavItem[] = [
+  const ordersGroup: NavItem[] = [
     ...(can("sales")
       ? [{ href: "/sales", label: "Orders", icon: ShoppingCart, badge: pendingOrders }]
       : []),
     ...(can("quotations")
-      ? [{ href: "/quotations", label: "Quotations", icon: FileText }]
+      ? [{ href: "/quotations", label: "Estimates / Quotation", icon: FileText }]
+      : []),
+    ...(can("sales")
+      ? [
+          { href: "/proforma", label: "Proforma", icon: FileSignature },
+          { href: "/invoices", label: "Invoice", icon: Receipt },
+          { href: "/payments", label: "Payments", icon: Banknote },
+          { href: "/challans", label: "Delivery Challan", icon: PackageCheck },
+          { href: "/returns", label: "Sales Return", icon: Undo2 },
+        ]
       : []),
     ...(can("purchases")
       ? [{ href: "/purchases", label: "Purchases", icon: Truck }]
@@ -130,7 +144,7 @@ export default function Sidebar({
   const groups: { label?: string; items: NavItem[] }[] = [
     { items: menu },
     { label: "CRM", items: crm },
-    { label: "Sales", items: sales },
+    { label: "Orders", items: ordersGroup },
     { label: "Manufacturing", items: manufacturing },
     { label: "Directory", items: directory },
     { label: "Performance", items: performance },

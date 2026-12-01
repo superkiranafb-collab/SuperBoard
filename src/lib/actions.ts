@@ -671,17 +671,15 @@ export async function recordPayment(formData: FormData) {
   await guard("finance");
   const invoiceId = str(formData, "invoiceId");
   const amount = num(formData, "amount");
-  const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
-  if (!inv || amount <= 0) return;
-  const paid = Math.min(inv.amount, inv.paidAmount + amount);
-  const status = paid >= inv.amount ? "Paid" : "Partial";
-  await db.invoice.update({
-    where: { id: invoiceId },
-    data: { paidAmount: paid, status },
-  });
+  const method = whitelist(str(formData, "method"), PAYMENT_METHODS2, "UPI");
+  const reference = str(formData, "reference") || null;
+  if (!invoiceId || amount <= 0) return;
+  await applyPayment(invoiceId, amount, method, reference, null, new Date());
   revalidatePath("/finance");
   revalidatePath("/sales");
   revalidatePath("/dashboard");
+  revalidatePath("/payments");
+  revalidatePath("/invoices");
 }
 
 export async function createExpense(formData: FormData) {
@@ -771,4 +769,394 @@ export async function updateSettings(formData: FormData) {
   }
   revalidatePath("/settings");
   revalidatePath("/dashboard");
+}
+
+/* --------------------- Sales documents (Orders section) ----------------- */
+
+const PAYMENT_METHODS2 = ["Cash", "Credit", "UPI", "Bank Transfer", "Cheque"];
+
+function lineTotals(items: LineItem[], discountPct: number, taxPct: number) {
+  const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const discount = (subtotal * Math.max(0, discountPct)) / 100;
+  const tax = ((subtotal - discount) * Math.max(0, taxPct)) / 100;
+  return { subtotal, discount, tax, total: subtotal - discount + tax };
+}
+
+/** Shared order-placement path — sequential writes, no interactive transaction. */
+async function placeOrderFromData(d: {
+  customerId: string;
+  items: LineItem[];
+  discount: number;
+  tax: number;
+  total: number;
+  notes: string | null;
+  salesmanId?: string | null;
+  expectedDelivery?: Date | null;
+  orderDate?: Date;
+  status?: string;
+  paymentStatus?: string;
+  paymentMethod?: string | null;
+}) {
+  for (const it of d.items) {
+    const p = await db.product.findUnique({ where: { id: it.productId } });
+    if (!p || p.stock < it.qty) {
+      throw new Error(`Insufficient stock for ${p?.name || "item"}`);
+    }
+  }
+  const orderNumber = nextNumber("SO", await db.order.count());
+  const invoiceNumber = nextNumber("INV", await db.invoice.count());
+  const order = await db.order.create({
+    data: {
+      number: orderNumber,
+      customerId: d.customerId,
+      salesmanId: d.salesmanId || null,
+      date: d.orderDate || new Date(),
+      expectedDelivery: d.expectedDelivery || null,
+      status: d.status || "Pending",
+      paymentStatus: d.paymentStatus || "Unpaid",
+      paymentMethod: d.paymentMethod || null,
+      subtotal: d.items.reduce((s, i) => s + i.qty * i.price, 0),
+      discount: d.discount,
+      tax: d.tax,
+      total: d.total,
+      notes: d.notes,
+      items: {
+        create: d.items.map((i) => ({
+          productId: i.productId,
+          qty: i.qty,
+          price: i.price,
+          total: i.qty * i.price,
+        })),
+      },
+    },
+  });
+  for (const it of d.items) {
+    await db.product.update({
+      where: { id: it.productId },
+      data: { stock: { decrement: it.qty } },
+    });
+  }
+  await db.invoice.create({
+    data: {
+      number: invoiceNumber,
+      orderId: order.id,
+      customerId: d.customerId,
+      amount: d.total,
+      dueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000),
+    },
+  });
+  revalidatePath("/sales");
+  revalidatePath("/dashboard");
+  revalidatePath("/inventory");
+  revalidatePath("/finance");
+  revalidatePath("/invoices");
+  return order;
+}
+
+/* -------------------------------- Proforma ------------------------------- */
+
+export async function createProforma(formData: FormData) {
+  await guard("sales");
+  const customerId = str(formData, "customerId");
+  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
+  const discountPct = num(formData, "discount");
+  const taxPct = num(formData, "tax");
+  const validUntil = parseDateOrNull(str(formData, "validUntil"));
+  const date = parseDateOrNull(str(formData, "date")) || new Date();
+  const terms = str(formData, "terms") || null;
+  const notes = str(formData, "notes") || null;
+  if (!customerId || items.length === 0) redirect("/proforma/new");
+
+  const { subtotal, discount, tax, total } = lineTotals(items, discountPct, taxPct);
+  const count = await db.proformaInvoice.count();
+  await db.proformaInvoice.create({
+    data: {
+      number: nextNumber("PF", count),
+      customerId,
+      date,
+      validUntil,
+      subtotal,
+      discount,
+      tax,
+      total,
+      terms,
+      notes,
+      items: {
+        create: items.map((i) => ({
+          productId: i.productId,
+          qty: i.qty,
+          price: i.price,
+          total: i.qty * i.price,
+        })),
+      },
+    },
+  });
+  revalidatePath("/proforma");
+  redirect("/proforma");
+}
+
+export async function setProformaStatus(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const status = str(formData, "status");
+  if (!["Draft", "Sent", "Paid", "Cancelled"].includes(status)) return;
+  const pf = await db.proformaInvoice.findUnique({ where: { id }, select: { status: true } });
+  if (!pf || pf.status === "Converted") return;
+  await db.proformaInvoice.update({ where: { id }, data: { status } });
+  revalidatePath("/proforma");
+  revalidatePath(`/proforma/${id}`);
+}
+
+export async function convertProformaToOrder(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const pf = await db.proformaInvoice.findUnique({ where: { id }, include: { items: true } });
+  if (!pf || pf.status === "Converted" || pf.status === "Cancelled") redirect("/proforma");
+  const items: LineItem[] = pf!.items.map((i) => ({ productId: i.productId, qty: i.qty, price: i.price }));
+  const notes = `${pf!.notes ? pf!.notes + "\n" : ""}Converted from ${pf!.number}`.trim();
+  const order = await placeOrderFromData({
+    customerId: pf!.customerId,
+    items,
+    discount: pf!.discount,
+    tax: pf!.tax,
+    total: pf!.total,
+    notes,
+  });
+  await db.proformaInvoice.update({ where: { id }, data: { status: "Converted", orderId: order.id } });
+  revalidatePath("/proforma");
+  redirect(`/sales/${order.id}`);
+}
+
+export async function deleteProforma(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const pf = await db.proformaInvoice.findUnique({ where: { id }, select: { status: true } });
+  if (!pf || pf.status === "Converted") return; // keep the audit trail
+  await db.proformaInvoice.delete({ where: { id } });
+  revalidatePath("/proforma");
+  redirect("/proforma");
+}
+
+/* -------------------------------- Invoice -------------------------------- */
+
+export async function createInvoiceManual(formData: FormData) {
+  await guard("sales");
+  const customerId = str(formData, "customerId");
+  const amount = num(formData, "amount");
+  const notes = str(formData, "notes") || null;
+  const dueDate = parseDateOrNull(str(formData, "dueDate")) || new Date(Date.now() + 15 * 24 * 3600 * 1000);
+  if (!customerId || amount <= 0) redirect("/invoices/new");
+  const count = await db.invoice.count();
+  const invoice = await db.invoice.create({
+    data: {
+      number: nextNumber("INV", count),
+      customerId,
+      amount,
+      dueDate,
+    },
+  });
+  // notes are carried in the payment/notes of finance — keep the record clean; log as expense note not needed
+  void notes;
+  revalidatePath("/invoices");
+  revalidatePath("/finance");
+  redirect(`/invoices/${invoice.id}`);
+}
+
+export async function deleteInvoice(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const inv = await db.invoice.findUnique({ where: { id }, select: { paidAmount: true, orderId: true } });
+  if (!inv || inv.paidAmount > 0 || inv.orderId) return; // manual, unpaid invoices only
+  await db.invoice.delete({ where: { id } });
+  revalidatePath("/invoices");
+  revalidatePath("/finance");
+  redirect("/invoices");
+}
+
+/* -------------------------------- Payments ------------------------------- */
+
+async function applyPayment(invoiceId: string, amount: number, method: string, reference: string | null, notes: string | null, date: Date) {
+  const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
+  if (!inv || amount <= 0) return null;
+  const payNumber = nextNumber("PAY", await db.payment.count());
+  const paid = Math.min(inv.amount, inv.paidAmount + amount);
+  const status = paid >= inv.amount ? "Paid" : "Partial";
+  await db.payment.create({
+    data: {
+      number: payNumber,
+      invoiceId,
+      amount,
+      method,
+      reference,
+      notes,
+      date,
+    },
+  });
+  await db.invoice.update({ where: { id: invoiceId }, data: { paidAmount: paid, status } });
+  return status;
+}
+
+export async function createPayment(formData: FormData) {
+  await guard("sales");
+  const invoiceId = str(formData, "invoiceId");
+  const amount = num(formData, "amount");
+  const method = whitelist(str(formData, "method"), PAYMENT_METHODS2, "UPI");
+  const reference = str(formData, "reference") || null;
+  const notes = str(formData, "notes") || null;
+  const date = parseDateOrNull(str(formData, "date")) || new Date();
+  if (!invoiceId || amount <= 0) redirect("/payments/new");
+  await applyPayment(invoiceId, amount, method, reference, notes, date);
+  revalidatePath("/payments");
+  revalidatePath("/invoices");
+  revalidatePath("/finance");
+  revalidatePath(`/invoices/${invoiceId}`);
+  redirect(`/invoices/${invoiceId}`);
+}
+
+export async function deletePayment(formData: FormData) {
+  await guard("finance");
+  const id = str(formData, "id");
+  const pay = await db.payment.findUnique({ where: { id } });
+  if (!pay) return;
+  const inv = await db.invoice.findUnique({ where: { id: pay.invoiceId } });
+  await db.payment.delete({ where: { id } });
+  if (inv) {
+    const paid = Math.max(0, inv.paidAmount - pay.amount);
+    const status = paid <= 0 ? "Unpaid" : paid >= inv.amount ? "Paid" : "Partial";
+    await db.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
+  }
+  revalidatePath("/payments");
+  revalidatePath("/invoices");
+  revalidatePath("/finance");
+  revalidatePath(`/invoices/${pay.invoiceId}`);
+}
+
+/* ------------------------------ Delivery Challan -------------------------- */
+
+export async function createChallan(formData: FormData) {
+  await guard("sales");
+  const customerId = str(formData, "customerId");
+  const orderId = str(formData, "orderId") || null;
+  const carrier = str(formData, "carrier") || null;
+  const vehicleNo = str(formData, "vehicleNo") || null;
+  const driverName = str(formData, "driverName") || null;
+  const notes = str(formData, "notes") || null;
+  const date = parseDateOrNull(str(formData, "date")) || new Date();
+  const raw = JSON.parse(str(formData, "items") || "[]") as { productId: string; qty: number; unit?: string }[];
+  const items = raw.filter((i) => i.productId && i.qty > 0);
+  if (!customerId || items.length === 0) redirect("/challans/new");
+
+  const count = await db.deliveryChallan.count();
+  const challan = await db.deliveryChallan.create({
+    data: {
+      number: nextNumber("DC", count),
+      orderId,
+      customerId,
+      date,
+      carrier,
+      vehicleNo,
+      driverName,
+      notes,
+      items: {
+        create: items.map((i) => ({ productId: i.productId, qty: Math.round(i.qty), unit: i.unit || null })),
+      },
+    },
+  });
+  revalidatePath("/challans");
+  redirect(`/challans/${challan.id}`);
+}
+
+export async function setChallanStatus(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const status = str(formData, "status");
+  if (!["Dispatched", "Delivered", "Cancelled"].includes(status)) return;
+  await db.deliveryChallan.update({ where: { id }, data: { status } });
+  revalidatePath("/challans");
+  revalidatePath(`/challans/${id}`);
+}
+
+export async function deleteChallan(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const dc = await db.deliveryChallan.findUnique({ where: { id }, select: { status: true } });
+  if (!dc || dc.status === "Delivered") return;
+  await db.deliveryChallan.delete({ where: { id } });
+  revalidatePath("/challans");
+  redirect("/challans");
+}
+
+/* ------------------------------- Sales Return ----------------------------- */
+
+export async function createReturn(formData: FormData) {
+  await guard("sales");
+  const customerId = str(formData, "customerId");
+  const orderId = str(formData, "orderId") || null;
+  const reason = str(formData, "reason") || null;
+  const notes = str(formData, "notes") || null;
+  const date = parseDateOrNull(str(formData, "date")) || new Date();
+  const discountPct = num(formData, "discount");
+  const taxPct = num(formData, "tax");
+  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
+  if (!customerId || items.length === 0) redirect("/returns/new");
+
+  const { subtotal, tax, total } = lineTotals(items, discountPct, taxPct);
+  const count = await db.salesReturn.count();
+  const ret = await db.salesReturn.create({
+    data: {
+      number: nextNumber("SR", count),
+      orderId,
+      customerId,
+      date,
+      reason,
+      notes,
+      subtotal,
+      tax,
+      total,
+      items: {
+        create: items.map((i) => ({
+          productId: i.productId,
+          qty: i.qty,
+          price: i.price,
+          total: i.qty * i.price,
+        })),
+      },
+    },
+  });
+  revalidatePath("/returns");
+  redirect(`/returns/${ret.id}`);
+}
+
+export async function setReturnStatus(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const status = str(formData, "status");
+  if (!["Requested", "Received", "Refunded", "Rejected"].includes(status)) return;
+  const current = await db.salesReturn.findUnique({ where: { id }, include: { items: true } });
+  if (!current) return;
+  // Restock exactly once: when the return moves into Received and hasn't been restocked yet.
+  if (status === "Received" && !current.restockedAt && current.status !== "Received") {
+    for (const it of current.items) {
+      await db.product.update({
+        where: { id: it.productId },
+        data: { stock: { increment: it.qty } },
+      });
+    }
+    await db.salesReturn.update({ where: { id }, data: { status, restockedAt: new Date() } });
+  } else {
+    await db.salesReturn.update({ where: { id }, data: { status } });
+  }
+  revalidatePath("/returns");
+  revalidatePath(`/returns/${id}`);
+  revalidatePath("/inventory");
+}
+
+export async function deleteReturn(formData: FormData) {
+  await guard("sales");
+  const id = str(formData, "id");
+  const ret = await db.salesReturn.findUnique({ where: { id }, select: { restockedAt: true } });
+  if (!ret || ret.restockedAt) return; // stock already moved — keep the record
+  await db.salesReturn.delete({ where: { id } });
+  revalidatePath("/returns");
+  redirect("/returns");
 }

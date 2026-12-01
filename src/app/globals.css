@@ -37,10 +37,15 @@ body {
 
 /* Print: invoice view */
 @media print {
-  .no-print {
+  .no-print,
+  aside,
+  .erp-topbar {
     display: none !important;
   }
   body {
     background: #fff;
+  }
+  @page {
+    margin: 14mm;
   }
 }
