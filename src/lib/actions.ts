@@ -168,6 +168,7 @@ function customerDataFromForm(formData: FormData) {
     creditLimit: num(formData, "creditLimit"),
     active: bool("active"),
     isDistributor: bool("isDistributor"),
+    isSuperStockist: bool("isSuperStockist"),
     notes: str(formData, "notes") || null,
   };
 }
@@ -273,18 +274,71 @@ export async function deleteSupplier(formData: FormData) {
 
 /* -------------------------------- Employees ------------------------------ */
 
+const EMPLOYEE_ROLES = ["Salesman", "Admin", "Super Stockist", "Distributor", "Manager"];
+const DEPARTMENTS = ["Sales", "Operations", "Warehouse", "Finance", "Management", "Other"];
+
+function parseReportsTo(value: string): { reportsToType: string | null; reportsToCustomerId: string | null } {
+  const [type, id] = value.split(":");
+  if ((type === "distributor" || type === "super_stockist") && id) {
+    return { reportsToType: type, reportsToCustomerId: id };
+  }
+  return { reportsToType: null, reportsToCustomerId: null };
+}
+
+async function employeeDataFromForm(formData: FormData) {
+  const role = str(formData, "role");
+  const department = str(formData, "department");
+  const active = ["on", "true", "1"].includes(str(formData, "active").toLowerCase());
+  const joinRaw = str(formData, "joinDate");
+  const joinDate = joinRaw ? new Date(joinRaw) : new Date();
+  const { reportsToType, reportsToCustomerId } = parseReportsTo(str(formData, "reportsTo"));
+
+  // Validate the chosen partner exists and carries the matching flag
+  let validType: string | null = null;
+  let validCustomerId: string | null = null;
+  if (reportsToCustomerId) {
+    const partner = await db.customer.findUnique({
+      where: { id: reportsToCustomerId },
+      select: { id: true, isDistributor: true, isSuperStockist: true },
+    });
+    const flagOk =
+      partner &&
+      ((reportsToType === "distributor" && partner.isDistributor) ||
+        (reportsToType === "super_stockist" && partner.isSuperStockist));
+    if (flagOk) {
+      validType = reportsToType;
+      validCustomerId = reportsToCustomerId;
+    }
+  }
+
+  return {
+    name: str(formData, "name"),
+    email: str(formData, "email") || null,
+    phone: str(formData, "phone") || null,
+    department: DEPARTMENTS.includes(department) ? department : department || "Sales",
+    role: EMPLOYEE_ROLES.includes(role) ? role : role || "Salesman",
+    salary: num(formData, "salary"),
+    territory: str(formData, "territory") || null,
+    reportsToType: validType,
+    reportsToCustomerId: validCustomerId,
+    monthlyTarget: Math.max(0, num(formData, "monthlyTarget")),
+    commissionPct: Math.max(0, num(formData, "commissionPct")),
+    active,
+    address: str(formData, "address") || null,
+    joinDate: Number.isFinite(joinDate.getTime()) ? joinDate : new Date(),
+  };
+}
+
 export async function createEmployee(formData: FormData) {
   await guard("employees");
+  const data = await employeeDataFromForm(formData);
+  if (!data.name || !data.email) {
+    throw new Error("Full Name and Email are required.");
+  }
   await db.employee.create({
     data: {
-      name: str(formData, "name"),
-      email: str(formData, "email") || null,
-      phone: str(formData, "phone") || null,
-      department: str(formData, "department"),
-      role: str(formData, "role"),
-      salary: num(formData, "salary"),
-      status: str(formData, "status") || "Active",
-      joinDate: new Date(str(formData, "joinDate") || new Date().toISOString()),
+      ...data,
+      status: data.active ? "Active" : "Inactive",
     },
   });
   revalidatePath("/employees");
@@ -294,18 +348,15 @@ export async function createEmployee(formData: FormData) {
 export async function updateEmployee(formData: FormData) {
   await guard("employees");
   const id = str(formData, "id");
+  const data = await employeeDataFromForm(formData);
+  if (!data.name || !data.email) {
+    throw new Error("Full Name and Email are required.");
+  }
+  const current = await db.employee.findUnique({ where: { id }, select: { status: true } });
+  const status = data.active ? (current?.status === "Inactive" ? "Active" : current?.status || "Active") : "Inactive";
   await db.employee.update({
     where: { id },
-    data: {
-      name: str(formData, "name"),
-      email: str(formData, "email") || null,
-      phone: str(formData, "phone") || null,
-      department: str(formData, "department"),
-      role: str(formData, "role"),
-      salary: num(formData, "salary"),
-      status: str(formData, "status") || "Active",
-      joinDate: new Date(str(formData, "joinDate") || new Date().toISOString()),
-    },
+    data: { ...data, status },
   });
   revalidatePath("/employees");
   redirect("/employees");

@@ -78,10 +78,12 @@ model Customer {
   assignedDistributorId String?
   assignedDistributor   Customer?   @relation("DistributorCustomers", fields: [assignedDistributorId], references: [id])
   distributorCustomers  Customer[]  @relation("DistributorCustomers")
+  reportsEmployees      Employee[]  @relation("EmployeeReportsTo")
   preferredProducts     Product[]   @relation("CustomerPreferredProducts")
   creditLimit           Float       @default(0)
   active                Boolean     @default(true)
   isDistributor         Boolean     @default(false)
+  isSuperStockist       Boolean     @default(false)
   notes                 String?
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
@@ -182,19 +184,27 @@ model Invoice {
 }
 
 model Employee {
-  id                String     @id @default(cuid())
-  name              String
-  email             String?
-  phone             String?
-  department        String
-  role              String
-  salary            Float
-  status            String     @default("Active") // Active, On Leave, Inactive
-  joinDate          DateTime   @default(now())
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
-  salesOrders       Order[]
-  assignedCustomers Customer[] @relation("CustomerSalesman")
+  id                  String     @id @default(cuid())
+  name                String
+  email               String?
+  phone               String?
+  department          String
+  role                String
+  salary              Float
+  territory           String?
+  reportsToType       String? // distributor | super_stockist
+  reportsToCustomerId String?
+  reportsTo           Customer?  @relation("EmployeeReportsTo", fields: [reportsToCustomerId], references: [id])
+  monthlyTarget       Float      @default(0)
+  commissionPct       Float      @default(0)
+  active              Boolean    @default(true)
+  address             String?
+  status              String     @default("Active") // Active, On Leave, Inactive
+  joinDate            DateTime   @default(now())
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  salesOrders         Order[]
+  assignedCustomers   Customer[] @relation("CustomerSalesman")
 }
 
 model Expense {

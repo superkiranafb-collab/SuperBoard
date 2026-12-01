@@ -23,19 +23,22 @@ export const dynamic = "force-dynamic";
 
 export default async function EmployeesPage() {
   { const _session = await getSession(); if (!_session || !canAccess(_session.role, "employees")) redirect("/dashboard"); }
-  const employees = await db.employee.findMany({ orderBy: { name: "asc" } });
-  const active = employees.filter((e) => e.status === "Active");
+  const employees = await db.employee.findMany({
+    include: { reportsTo: { select: { shopName: true, name: true } } },
+    orderBy: { name: "asc" },
+  });
+  const active = employees.filter((e) => e.active !== false);
   const payroll = active.reduce((s, e) => s + e.salary, 0);
 
   return (
     <div>
       <PageHeader
         eyebrow="People"
-        title="Employees"
-        subtitle={`${employees.length} employees · ${active.length} active · monthly payroll ${formatCurrency(payroll)}`}
+        title="Team"
+        subtitle={`${employees.length} members · ${active.length} active · monthly payroll ${formatCurrency(payroll)}`}
         action={
           <NewButton href="/employees/new">
-            <Plus size={16} /> Add employee
+            <Plus size={16} /> Add Member
           </NewButton>
         }
       />
@@ -44,10 +47,11 @@ export default async function EmployeesPage() {
         <TableWrap>
           <thead>
             <tr>
-              <Th>Employee</Th>
-              <Th>Department</Th>
+              <Th>Member</Th>
               <Th>Role</Th>
-              <Th>Salary</Th>
+              <Th>Territory</Th>
+              <Th>Reports To</Th>
+              <Th>Target</Th>
               <Th>Joined</Th>
               <Th>Status</Th>
               <Th className="text-right">Actions</Th>
@@ -70,13 +74,27 @@ export default async function EmployeesPage() {
                   </div>
                 </Td>
                 <Td>
-                  <Badge tone="indigo">{e.department}</Badge>
+                  <Badge tone="indigo">{e.role}</Badge>
                 </Td>
-                <Td>{e.role}</Td>
-                <Td className="font-semibold">{formatCurrency(e.salary)}/mo</Td>
+                <Td className="text-ink-600">{e.territory || "—"}</Td>
+                <Td className="text-ink-600">
+                  {e.reportsTo ? (
+                    <span>
+                      {e.reportsTo.shopName || e.reportsTo.name}
+                      {e.reportsToType && (
+                        <span className="block text-[10px] text-ink-400">{e.reportsToType}</span>
+                      )}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </Td>
+                <Td className="font-semibold">
+                  {e.monthlyTarget > 0 ? formatCurrency(e.monthlyTarget) : "—"}
+                </Td>
                 <Td className="text-ink-500">{formatDate(e.joinDate)}</Td>
                 <Td>
-                  <StatusBadge status={e.status} />
+                  <StatusBadge status={e.active ? "Active" : "Inactive"} />
                 </Td>
                 <Td>
                   <div className="flex items-center justify-end gap-1.5">

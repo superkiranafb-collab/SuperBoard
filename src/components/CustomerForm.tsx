@@ -29,6 +29,7 @@ export type CustomerValues = {
   creditLimit?: number;
   active?: boolean;
   isDistributor?: boolean;
+  isSuperStockist?: boolean;
   notes?: string | null;
 };
 
@@ -63,6 +64,7 @@ export default function CustomerForm({
   const [pick, setPick] = useState("");
   const [active, setActive] = useState(values?.active ?? true);
   const [isDistributor, setIsDistributor] = useState(values?.isDistributor ?? false);
+  const [isSuperStockist, setIsSuperStockist] = useState(values?.isSuperStockist ?? false);
 
   const preferredProducts = useMemo(
     () => preferred.map((id) => products.find((p) => p.id === id)).filter(Boolean) as ProductOpt[],
@@ -210,16 +212,28 @@ export default function CustomerForm({
             </select>
           </Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-600 cursor-pointer select-none w-fit">
-          <input
-            type="checkbox"
-            name="isDistributor"
-            checked={isDistributor}
-            onChange={(e) => setIsDistributor(e.target.checked)}
-            className="w-4 h-4 accent-emerald-600"
-          />
-          This customer is a distributor (will appear in the Assigned Distributor list)
-        </label>
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-ink-600 cursor-pointer select-none w-fit">
+            <input
+              type="checkbox"
+              name="isDistributor"
+              checked={isDistributor}
+              onChange={(e) => setIsDistributor(e.target.checked)}
+              className="w-4 h-4 accent-emerald-600"
+            />
+            This customer is a distributor (appears in Assigned Distributor list)
+          </label>
+          <label className="flex items-center gap-2 text-xs font-semibold text-ink-600 cursor-pointer select-none w-fit">
+            <input
+              type="checkbox"
+              name="isSuperStockist"
+              checked={isSuperStockist}
+              onChange={(e) => setIsSuperStockist(e.target.checked)}
+              className="w-4 h-4 accent-emerald-600"
+            />
+            This customer is a super stockist (appears in Reports To list)
+          </label>
+        </div>
       </section>
 
       {/* ---------- Preferred Products + credit limit ---------- */}

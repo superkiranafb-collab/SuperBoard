@@ -116,3 +116,18 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
 - Existing categories preserved; the 9 reference categories were upserted into production (taxonomy only).
 - Verified end-to-end via form POST round-trip (TESTSKU138778 incl. GST 40%, HSN, image URL) +
   upload/delete through /api/documents; TEST rows removed — production back to prior real data.
+
+## Team (Employees) module upgrade (2026-11-30) ✅
+- Additive Employee fields: territory, reportsToType (distributor|super_stockist), reportsToCustomerId→Customer,
+  monthlyTarget, commissionPct, active, address. Customer gains isSuperStockist flag.
+- TeamForm: header identity + Active Status toggle; Full Name*, Email* (now required), Phone, Role*
+  (Salesman/Admin/Super Stockist/Distributor/Manager, legacy values preserved), Territory, Joining Date;
+  Beat & Assignment section with Reports To (grouped optgroups: Super Stockists, Distributors — sourced from
+  customers flagged as such, labels match the reference incl. (super_stockist)/(distributor) suffix), Department;
+  Target & Commission (Monthly Target ₹, Commission %, Monthly Salary kept); Address; Cancel / Add Member.
+- Reports To validated server-side (customer must carry the matching flag); inactive flag syncs Employee.status.
+- Team list: Role · Territory · Reports To · Target · Joined · Status columns.
+- Customer form gained the "This customer is a super stockist" checkbox alongside the distributor one —
+  flag AASHA there to populate the Reports To dropdown exactly like the reference.
+- Verified end-to-end via form POST (TEST Ravindra Parmar → super_stockist TEST AASHA, target/commission/
+  territory/address); TEST rows removed — production back to 2 employees / 2 customers / 1 product.
