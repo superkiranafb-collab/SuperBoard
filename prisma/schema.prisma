@@ -43,7 +43,9 @@ model Product {
   salePrice            Float
   unit                 String                 @default("pcs")
   hsn                  String?
-  gstRate              Float                  @default(0)
+  gstRate              Float                  @default(18)
+  imageUrl             String?
+  active               Boolean                @default(true)
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
   orderItems           OrderItem[]

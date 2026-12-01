@@ -104,3 +104,15 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
 - Shared CustomerForm component used by New + Edit; list shows code, shop, salesman, credit limit, Active badge.
 - Verified end-to-end via form POST round-trip (CUS00000004, links, preferred product, credit limit),
   TEST rows removed — production back to 2 customers / 2 employees / 1 product.
+
+## Products module upgrade (2026-11-30) ✅
+- Additive Product fields: gstRate default 18, imageUrl (storage key or http URL), active (default true).
+- Add/Edit Product form rebuilt to spec: header with Add New Product identity + Active Status toggle,
+  Product Name*, SKU*, Category* (seeded taxonomy: Spices, Rice, Flour, Oil, Pulses, Snacks, Beverages,
+  Dairy, Other), Price (₹)*, GST Rate (0 exempt/5/12/18/28/40), HSN, Stock Quantity, Reorder Level,
+  Unit (pcs/kg/g/L/ml/box/packet, legacy units preserved), Description, Product Image (Upload Image →
+  Neon Storage via /api/documents, or "Or enter URL below"; preview + remove), Cancel / Add Product.
+- Inventory list shows thumbnails (signed URLs for stored keys) + Inactive marker + GST rate.
+- Existing categories preserved; the 9 reference categories were upserted into production (taxonomy only).
+- Verified end-to-end via form POST round-trip (TESTSKU138778 incl. GST 40%, HSN, image URL) +
+  upload/delete through /api/documents; TEST rows removed — production back to prior real data.

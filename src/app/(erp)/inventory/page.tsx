@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Pencil, Search } from "lucide-react";
+import { Plus, Pencil, Search, Package } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 import {
@@ -20,6 +20,7 @@ import { deleteProduct, createCategory, deleteCategory } from "@/lib/actions";
 import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { resolveImageUrl } from "@/lib/resolve-image";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,14 @@ export default async function InventoryPage({
     orderBy: { name: "asc" },
   });
   const categories = await db.category.findMany({ orderBy: { name: "asc" } });
+
+  // Resolve product images (signed URLs for stored keys; pass-through for http URLs)
+  const imageUrls = new Map<string, string | null>();
+  await Promise.all(
+    products.map(async (p) => {
+      imageUrls.set(p.id, await resolveImageUrl(p.imageUrl));
+    })
+  );
 
   const filtered = products.filter((p) => {
     if (stock === "low") return p.stock <= p.reorderLevel;
@@ -130,10 +139,33 @@ export default async function InventoryPage({
                   return (
                     <tr key={p.id} className="hover:bg-canvas/60">
                       <Td>
-                        <p className="font-semibold text-ink-900">{p.name}</p>
-                        <p className="text-xs text-ink-500">
-                          {p.sku} · per {p.unit}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          {imageUrls.get(p.id) ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={imageUrls.get(p.id)!}
+                              alt={p.name}
+                              className="w-11 h-11 rounded-xl object-cover border border-line bg-white shrink-0"
+                            />
+                          ) : (
+                            <span className="w-11 h-11 rounded-xl bg-canvas text-ink-300 border border-line flex items-center justify-center shrink-0">
+                              <Package size={18} />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink-900 leading-snug">
+                              {p.name}
+                              {!p.active && (
+                                <span className="ml-1.5 align-middle text-[9px] font-extrabold uppercase tracking-wide text-ink-400 bg-canvas rounded px-1.5 py-0.5">
+                                  Inactive
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-xs text-ink-500">
+                              {p.sku} · per {p.unit} · GST {p.gstRate}%
+                            </p>
+                          </div>
+                        </div>
                       </Td>
                       <Td>
                         <Badge tone="blue">{p.category?.name || "—"}</Badge>

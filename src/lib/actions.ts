@@ -37,22 +37,39 @@ export async function logoutAction() {
 
 /* -------------------------------- Products ------------------------------- */
 
+const GST_RATES = [0, 5, 12, 18, 28, 40];
+const UNITS = ["pcs", "kg", "g", "L", "ml", "box", "packet"];
+
+function productDataFromForm(formData: FormData) {
+  const gst = num(formData, "gstRate");
+  const active = ["on", "true", "1"].includes(str(formData, "active").toLowerCase());
+  return {
+    name: str(formData, "name"),
+    sku: str(formData, "sku"),
+    description: str(formData, "description") || null,
+    hsn: str(formData, "hsn") || null,
+    gstRate: GST_RATES.includes(gst) ? gst : 18,
+    imageUrl: str(formData, "imageUrl") || null,
+    active,
+    categoryId: str(formData, "categoryId") || null,
+    stock: Math.round(num(formData, "stock")),
+    reorderLevel: Math.round(num(formData, "reorderLevel")),
+    costPrice: num(formData, "costPrice"),
+    salePrice: num(formData, "salePrice"),
+    unit: (() => {
+      const u = str(formData, "unit");
+      return UNITS.includes(u) ? u : u || "pcs"; // keep legacy units intact on edit
+    })(),
+  };
+}
+
 export async function createProduct(formData: FormData) {
   await guard("inventory");
-  const categoryId = str(formData, "categoryId") || null;
-  await db.product.create({
-    data: {
-      name: str(formData, "name"),
-      sku: str(formData, "sku"),
-      description: str(formData, "description") || null,
-      categoryId,
-      stock: Math.round(num(formData, "stock")),
-      reorderLevel: Math.round(num(formData, "reorderLevel")),
-      costPrice: num(formData, "costPrice"),
-      salePrice: num(formData, "salePrice"),
-      unit: str(formData, "unit") || "pcs",
-    },
-  });
+  const data = productDataFromForm(formData);
+  if (!data.name || !data.sku) {
+    throw new Error("Product name and SKU are required.");
+  }
+  await db.product.create({ data });
   revalidatePath("/inventory");
   revalidatePath("/dashboard");
   redirect("/inventory");
@@ -61,21 +78,11 @@ export async function createProduct(formData: FormData) {
 export async function updateProduct(formData: FormData) {
   await guard("inventory");
   const id = str(formData, "id");
-  const categoryId = str(formData, "categoryId") || null;
-  await db.product.update({
-    where: { id },
-    data: {
-      name: str(formData, "name"),
-      sku: str(formData, "sku"),
-      description: str(formData, "description") || null,
-      categoryId,
-      stock: Math.round(num(formData, "stock")),
-      reorderLevel: Math.round(num(formData, "reorderLevel")),
-      costPrice: num(formData, "costPrice"),
-      salePrice: num(formData, "salePrice"),
-      unit: str(formData, "unit") || "pcs",
-    },
-  });
+  const data = productDataFromForm(formData);
+  if (!data.name || !data.sku) {
+    throw new Error("Product name and SKU are required.");
+  }
+  await db.product.update({ where: { id }, data });
   revalidatePath("/inventory");
   revalidatePath("/dashboard");
   redirect("/inventory");
