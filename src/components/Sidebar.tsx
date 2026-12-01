@@ -23,6 +23,7 @@ import {
   Factory,
   ListTree,
   ClipboardCheck,
+  CalendarCheck2,
 } from "lucide-react";
 import { cn, initials } from "@/lib/utils";
 import type { SessionUser } from "@/lib/auth";
@@ -107,6 +108,9 @@ export default function Sidebar({
     ...(can("purchases") ? [{ href: "/suppliers", label: "Suppliers", icon: Building2 }] : []),
     ...(can("employees")
       ? [{ href: "/employees", label: "Team", icon: Briefcase, badge: activeStaff }]
+      : []),
+    ...(can("attendance")
+      ? [{ href: "/attendance", label: "Attendance", icon: CalendarCheck2 }]
       : []),
   ];
 

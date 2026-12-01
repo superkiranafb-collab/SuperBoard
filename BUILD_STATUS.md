@@ -131,3 +131,22 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
   flag AASHA there to populate the Reports To dropdown exactly like the reference.
 - Verified end-to-end via form POST (TEST Ravindra Parmar → super_stockist TEST AASHA, target/commission/
   territory/address); TEST rows removed — production back to 2 employees / 2 customers / 1 product.
+
+## Attendance + Reports upgrade (2026-11-30) ✅
+- NEW Attendance module at /attendance: RBAC module "attendance" (Admin, Manager), sidebar entry (Directory).
+  - Additive Attendance model: employeeId→Employee, date (date-only), status (Present/Absent/Half Day/Leave),
+    checkIn/checkOut ("HH:MM"), notes; unique (employeeId, date); indexed on date.
+  - Page: day jump, 4 stat cards (Present/Absent/Half/Leave), daily register form (per active member:
+    status select + check-in/out + note), "Mark all Present" bulk action, monthly register with per-member
+    P/A/H/L counts + attendance % badge + CSV export of the month.
+  - Server actions saveAttendance (upsert per member; "Unmarked" removes the day's record) and
+    bulkMarkPresent; both guard("attendance"). Verified E2E on TEST employee; TEST data removed.
+- Reports module rebuilt to a working hub at /reports:
+  - Date-range filter (from/to, quick presets 30d/90d/6M/12M), 6-KPI strip (Revenue, Avg order, Expenses,
+    Net, New customers, Active buyers), tabs: Sales / Products / Inventory / Customers / Team & Attendance.
+  - Sales: revenue-by-month table, orders by status, sales-by-salesman vs monthly target.
+  - Products: top products by revenue, low stock (≤ reorder level).
+  - Inventory: valuation by category (at cost + at sale) + potential margin summary.
+  - Customers: top customers by spend in range, new vs active vs total.
+  - Team & Attendance: attendance summary in range + sales-vs-target per member.
+  - Every section exports CSV. Pure server-side, no recharts. Verified all 5 tabs return expected sections.

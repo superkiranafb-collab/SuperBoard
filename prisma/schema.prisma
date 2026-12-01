@@ -184,7 +184,7 @@ model Invoice {
 }
 
 model Employee {
-  id                  String     @id @default(cuid())
+  id                  String       @id @default(cuid())
   name                String
   email               String?
   phone               String?
@@ -194,17 +194,34 @@ model Employee {
   territory           String?
   reportsToType       String? // distributor | super_stockist
   reportsToCustomerId String?
-  reportsTo           Customer?  @relation("EmployeeReportsTo", fields: [reportsToCustomerId], references: [id])
-  monthlyTarget       Float      @default(0)
-  commissionPct       Float      @default(0)
-  active              Boolean    @default(true)
+  reportsTo           Customer?    @relation("EmployeeReportsTo", fields: [reportsToCustomerId], references: [id])
+  monthlyTarget       Float        @default(0)
+  commissionPct       Float        @default(0)
+  active              Boolean      @default(true)
   address             String?
-  status              String     @default("Active") // Active, On Leave, Inactive
-  joinDate            DateTime   @default(now())
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  status              String       @default("Active") // Active, On Leave, Inactive
+  joinDate            DateTime     @default(now())
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
   salesOrders         Order[]
-  assignedCustomers   Customer[] @relation("CustomerSalesman")
+  assignedCustomers   Customer[]   @relation("CustomerSalesman")
+  attendance          Attendance[]
+}
+
+model Attendance {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date       DateTime // date-only (local midnight)
+  status     String   @default("Present") // Present, Absent, Half Day, Leave
+  checkIn    String? // "HH:MM" 24h
+  checkOut   String? // "HH:MM" 24h
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
 }
 
 model Expense {

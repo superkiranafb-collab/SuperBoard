@@ -369,6 +369,78 @@ export async function deleteEmployee(formData: FormData) {
   revalidatePath("/employees");
 }
 
+/* -------------------------------- Attendance ------------------------------ */
+
+const ATTENDANCE_STATUSES = ["Present", "Absent", "Half Day", "Leave"];
+const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+function attendanceDate(value: string) {
+  const d = new Date(`${value}T00:00:00`);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
+export async function saveAttendance(formData: FormData) {
+  await guard("attendance");
+  const dateRaw = str(formData, "date");
+  const date = attendanceDate(dateRaw);
+  if (!date) throw new Error("A valid attendance date is required.");
+
+  const employees = await db.employee.findMany({
+    where: { active: true },
+    select: { id: true },
+  });
+
+  for (const emp of employees) {
+    const statusRaw = str(formData, `status_${emp.id}`);
+    const existing = await db.attendance.findUnique({
+      where: { employeeId_date: { employeeId: emp.id, date } },
+      select: { id: true },
+    });
+
+    if (!statusRaw || statusRaw === "Unmarked") {
+      if (existing) await db.attendance.delete({ where: { id: existing.id } });
+      continue;
+    }
+    if (!ATTENDANCE_STATUSES.includes(statusRaw)) continue;
+
+    const checkIn = TIME_RE.test(str(formData, `in_${emp.id}`)) ? str(formData, `in_${emp.id}`) : null;
+    const checkOut = TIME_RE.test(str(formData, `out_${emp.id}`)) ? str(formData, `out_${emp.id}`) : null;
+    const notes = str(formData, `note_${emp.id}`) || null;
+
+    await db.attendance.upsert({
+      where: { employeeId_date: { employeeId: emp.id, date } },
+      create: { employeeId: emp.id, date, status: statusRaw, checkIn, checkOut, notes },
+      update: { status: statusRaw, checkIn, checkOut, notes },
+    });
+  }
+
+  revalidatePath("/attendance");
+  redirect(`/attendance?date=${dateRaw}&month=${dateRaw.slice(0, 7)}`);
+}
+
+export async function bulkMarkPresent(formData: FormData) {
+  await guard("attendance");
+  const dateRaw = str(formData, "date");
+  const date = attendanceDate(dateRaw);
+  if (!date) throw new Error("A valid attendance date is required.");
+
+  const employees = await db.employee.findMany({
+    where: { active: true },
+    select: { id: true },
+  });
+
+  for (const emp of employees) {
+    await db.attendance.upsert({
+      where: { employeeId_date: { employeeId: emp.id, date } },
+      create: { employeeId: emp.id, date, status: "Present" },
+      update: { status: "Present" },
+    });
+  }
+
+  revalidatePath("/attendance");
+  redirect(`/attendance?date=${dateRaw}&month=${dateRaw.slice(0, 7)}`);
+}
+
 /* ---------------------------------- Sales -------------------------------- */
 
 type LineItem = { productId: string; qty: number; price: number };

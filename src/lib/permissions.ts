@@ -36,6 +36,7 @@ export const MODULES = [
   "finance",
   "reports",
   "employees",
+  "attendance",
   "settings",
   "distribution",
 ] as const;
@@ -53,6 +54,7 @@ const ACCESS: Record<Module, Role[]> = {
   finance: ["Admin", "Manager", "Accounts"],
   reports: ["Admin", "Manager", "Accounts", "Sales", "Purchase", "Production"],
   employees: ["Admin", "Manager"],
+  attendance: ["Admin", "Manager"],
   settings: ["Admin"],
   distribution: ["Admin", "Manager", "Dispatch", "Super Stockist", "Distributor"],
 };
