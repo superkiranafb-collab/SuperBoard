@@ -257,6 +257,7 @@ const STATUS_TONES: Record<string, keyof typeof TONE_CLASSES> = {
   Pending: "amber",
   Confirmed: "blue",
   Shipped: "indigo",
+  Processing: "indigo",
   Delivered: "emerald",
   Completed: "emerald",
   Cancelled: "rose",

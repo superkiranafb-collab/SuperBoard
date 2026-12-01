@@ -11,10 +11,17 @@ export const dynamic = "force-dynamic";
 
 export default async function NewOrderPage() {
   { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
-  const [customers, products] = await Promise.all([
+  const [customers, products, salesmen, orderCount] = await Promise.all([
     db.customer.findMany({ orderBy: { name: "asc" } }),
     db.product.findMany({ orderBy: { name: "asc" } }),
+    db.employee.findMany({
+      where: { status: "Active" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, department: true },
+    }),
+    db.order.count(),
   ]);
+  const nextNumber = `SO-${new Date().getFullYear()}-${String(orderCount + 1).padStart(4, "0")}`;
 
   return (
     <div>
@@ -38,6 +45,8 @@ export default async function NewOrderPage() {
           <OrderForm
             mode="sale"
             parties={customers.map((c) => ({ id: c.id, name: c.name }))}
+            salesmen={salesmen}
+            nextNumber={nextNumber}
             products={products.map((p) => ({
               id: p.id,
               name: p.name,

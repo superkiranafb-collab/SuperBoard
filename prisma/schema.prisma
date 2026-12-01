@@ -89,8 +89,13 @@ model Order {
   number           String            @unique
   customerId       String
   customer         Customer          @relation(fields: [customerId], references: [id])
+  salesmanId       String?
+  salesman         Employee?         @relation(fields: [salesmanId], references: [id])
   date             DateTime          @default(now())
-  status           String            @default("Pending") // Pending, Confirmed, Shipped, Delivered, Cancelled
+  expectedDelivery DateTime?
+  status           String            @default("Pending") // Pending, Confirmed, Processing, Shipped, Delivered, Cancelled
+  paymentStatus    String            @default("Unpaid") // Unpaid, Partial, Paid
+  paymentMethod    String? // Cash, Credit, UPI, Bank Transfer, Cheque
   subtotal         Float
   discount         Float             @default(0)
   tax              Float             @default(0)
@@ -166,6 +171,7 @@ model Employee {
   joinDate   DateTime @default(now())
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+  salesOrders Order[]
 }
 
 model Expense {

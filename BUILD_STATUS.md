@@ -37,6 +37,20 @@ Last updated: 2026-11-30 · Repo: /home/user/tajnova-erp · Live: https://superb
   marks quotation Converted). Converted quotations cannot be deleted.
 - Known gap: quotation PDF is print-to-PDF via browser (no server PDF engine yet).
 
+## Order module upgrade (2026-11-30) ✅
+- Order create form rebuilt to the requested layout: auto Order # preview + live status pill,
+  Customer*, Salesman (active employees), Order Date (defaults today), Expected Delivery,
+  Order Items with empty state + "Add First Item"/"Add Item" buttons, Order Status
+  (Pending/Confirmed/Processing/Shipped/Delivered/Cancelled — "Processing" stage added),
+  Payment Status (Unpaid/Partial/Paid), Payment Method (Cash/Credit/UPI/Bank Transfer/Cheque),
+  Notes, Cancel / Create Order.
+- Additive columns on Order: salesmanId→Employee, expectedDelivery, paymentStatus, paymentMethod.
+  Whitelisted server-side in createOrder (dates validated, unknown values rejected).
+- Order detail page shows Salesman / Order Date / Expected Delivery / Payment Status / Payment Method;
+  status updater includes Processing.
+- Verified: production build + full form POST round-trip (SO-2026-0001 created with correct totals,
+  invoice INV-2026-0001, stock 10→8), TEST rows fully removed afterward.
+
 ## Phase 4 — Inventory & purchasing (widened ledger) ✅(partial)
 - New `InventoryTransaction` ledger (productId, delta, reason, refId, note). Manufacturing issues,
   production receipts, and quotation→order conversions all write ledger rows.

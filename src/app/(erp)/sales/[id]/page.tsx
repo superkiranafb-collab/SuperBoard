@@ -24,7 +24,7 @@ import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const NEXT_STATUSES = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+const NEXT_STATUSES = ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"];
 
 export default async function OrderDetailPage({
   params,
@@ -37,6 +37,7 @@ export default async function OrderDetailPage({
     where: { id },
     include: {
       customer: true,
+      salesman: true,
       items: { include: { product: true } },
       invoice: true,
     },
@@ -115,6 +116,33 @@ export default async function OrderDetailPage({
               {order.notes && (
                 <p className="text-xs text-ink-500 pt-2">Notes: {order.notes}</p>
               )}
+            </div>
+          </Card>
+
+          {/* Order details */}
+          <Card className="p-5">
+            <h2 className="font-bold text-ink-900 mb-3">Order details</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Salesman</p>
+                <p className="font-semibold mt-0.5">{order.salesman?.name || "—"}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Order Date</p>
+                <p className="font-semibold mt-0.5">{formatDate(order.date)}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Expected Delivery</p>
+                <p className="font-semibold mt-0.5">{order.expectedDelivery ? formatDate(order.expectedDelivery) : "—"}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Payment Status</p>
+                <div className="mt-1"><StatusBadge status={order.paymentStatus} /></div>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Payment Method</p>
+                <p className="font-semibold mt-0.5">{order.paymentMethod || "—"}</p>
+              </div>
             </div>
           </Card>
 

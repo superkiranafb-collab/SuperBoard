@@ -243,6 +243,20 @@ export async function deleteEmployee(formData: FormData) {
 
 type LineItem = { productId: string; qty: number; price: number };
 
+const ORDER_STATUSES = ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"];
+const PAYMENT_STATUSES = ["Unpaid", "Partial", "Paid"];
+const PAYMENT_METHODS = ["Cash", "Credit", "UPI", "Bank Transfer", "Cheque"];
+
+function whitelist(value: string, allowed: string[], fallback: string) {
+  return allowed.includes(value) ? value : fallback;
+}
+
+function parseDateOrNull(value: string) {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
 export async function createOrder(formData: FormData) {
   await guard("sales");
   const customerId = str(formData, "customerId");
@@ -250,6 +264,12 @@ export async function createOrder(formData: FormData) {
   const discountPct = num(formData, "discount");
   const taxPct = num(formData, "tax");
   const notes = str(formData, "notes") || null;
+  const salesmanId = str(formData, "salesmanId") || null;
+  const expectedDelivery = parseDateOrNull(str(formData, "expectedDelivery"));
+  const orderDate = parseDateOrNull(str(formData, "orderDate")) || new Date();
+  const status = whitelist(str(formData, "status"), ORDER_STATUSES, "Pending");
+  const paymentStatus = whitelist(str(formData, "paymentStatus"), PAYMENT_STATUSES, "Unpaid");
+  const paymentMethod = whitelist(str(formData, "paymentMethod"), PAYMENT_METHODS, "") || null;
 
   if (!customerId || items.length === 0) redirect("/sales/new");
 
@@ -279,6 +299,12 @@ export async function createOrder(formData: FormData) {
     data: {
       number: orderNumber,
       customerId,
+      salesmanId,
+      date: orderDate,
+      expectedDelivery,
+      status,
+      paymentStatus,
+      paymentMethod,
       subtotal,
       discount,
       tax,
