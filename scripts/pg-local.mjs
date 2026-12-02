@@ -1,5 +1,5 @@
 // Starts a local Postgres-compatible server using PGlite (WASM Postgres).
-// This lets you run TajNova ERP without Docker. For production / Docker,
+// This lets you run SuperGate ERP without Docker. For production / Docker,
 // use docker-compose.yml instead and point DATABASE_URL at port 5432.
 //
 // Usage: pnpm pg:local   (keep this running in a separate terminal)
@@ -54,5 +54,5 @@ const server = new socket.PGLiteSocketServer({
 });
 await server.start();
 
-console.log(`TajNova local Postgres (PGlite) listening on ${HOST}:${PORT}`);
+console.log(`SuperGate local Postgres (PGlite) listening on ${HOST}:${PORT}`);
 console.log(`DATABASE_URL=postgresql://postgres:postgres@${HOST}:${PORT}/postgres`);

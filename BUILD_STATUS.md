@@ -236,3 +236,12 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
 - Refresh every 15s while visible + on focus/manual; stale-data warning. Working search, area/type/period filters, export of filtered CSV, area ranking, customer-type distribution, trend and full customer list.
 - Build passed. Browser verified: 2 refreshes, 2 customers correctly located in India, keyboard marker selection, empty search, 30-day selection, CSV download, 390px mobile with no horizontal overflow, unauthenticated redirect. No production writes.
 - Preview: /home/user/deliverables/sales-intelligence-map-preview.png. NOT pushed/deployed.
+
+## SuperGate rebrand + record images — local build, deployment blocked by repo auth
+- Renamed visible app branding to SuperGate: login, dashboard, sidebar, footer, metadata and browser/application icons. Used uploaded orange icon at public/supergate-logo.webp, src/app/icon.png and apple-icon.png. Kept existing auth cookie/secret compatibility so current logins remain valid. Legal company identity/settings and real login emails preserved.
+- Added optional Customer/Supplier/Employee.imageUrl and MediaAsset (scoped MIME + binary + uploader); additive Prisma db push completed on shared Neon. No demo rows seeded.
+- ImageField supports upload/change/remove and previews for product, company, profile, team, customer and supplier forms. Browser optimizes PNG/JPEG/WebP to max 640px WebP. API validates role, scope, magic bytes, MIME and 1 MB limit; authenticated scoped image serving. Durable binary DB storage removes dependency on external upload credentials. Existing product storage keys/URLs remain compatible.
+- Added /profile for all authenticated users, own-name/avatar update action; Settings admins can edit any user photo. Avatars display in directory stack, account menu, sidebar and user/team/customer/supplier lists. Company logo flows to shared print templates with app-logo fallback.
+- Production build passed; browser verified all six upload forms, seven successful upload/read operations, profile save/reload/change/remove, invalid SVG rejection, unauthenticated redirect, and no visible TajNova branding on dashboard/login. Test avatar restored and all seven verification assets deleted. Preserved 2 customers, 2 products, 3 suppliers, 0 orders.
+- Preview files: /home/user/deliverables/supergate-dashboard.png and supergate-profile-images.png (photo-upload verification screenshot).
+- Existing live app unchanged; map commit 22badf9 and rebrand/image changes await authenticated push. Do not claim deployed.

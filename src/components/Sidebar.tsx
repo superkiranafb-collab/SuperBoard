@@ -1,5 +1,6 @@
 "use client";
 
+import RecordImage from "@/components/RecordImage";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -208,13 +209,11 @@ export default function Sidebar({
         {/* Brand row */}
         <div className="flex items-center justify-between gap-2 pl-4 pr-3 h-[68px] border-b border-line">
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-2xl bg-brand-black text-white flex items-center justify-center font-extrabold text-sm tracking-tight">
-              T
-            </span>
+            <img src="/supergate-logo.webp" alt="SuperGate logo" className="w-10 h-10 rounded-xl object-cover" />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5">
                 <span className="font-extrabold text-[15px] leading-none text-ink-900 truncate">
-                  {companyName}
+                  SuperGate
                 </span>
                 <span className="text-[9px] font-extrabold bg-pastel-green text-pastel-green-ink rounded-md px-1.5 py-0.5">
                   PRO
@@ -295,7 +294,7 @@ export default function Sidebar({
         {/* User card */}
         <div className="border-t border-line px-4 py-3 flex items-center gap-3">
           <span className="w-9 h-9 rounded-full bg-pastel-blue text-pastel-blue-ink text-[11px] font-extrabold flex items-center justify-center">
-            {initials(user.name)}
+            <RecordImage src={user.avatar} name={user.name} className="w-9 h-9"/>
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-extrabold text-ink-900 truncate">

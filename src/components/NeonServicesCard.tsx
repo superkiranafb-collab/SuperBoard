@@ -53,7 +53,7 @@ export default function NeonServicesCard({
     {
       icon: KeyRound,
       name: "Neon Auth",
-      detail: "Managed Better Auth provisioned · app sessions remain TajNova JWT",
+      detail: "Managed Better Auth provisioned · app sessions remain SuperGate JWT",
       ok: true,
       status: "Provisioned",
     },

@@ -1,6 +1,6 @@
 # SuperBoard — Retail Business Suite
 
-Live demo: https://superboard-cyan.vercel.app · A complete ERP for Indian retail/FMCG businesses (TajNova demo data, Vadodara).
+Live demo: https://superboard-cyan.vercel.app · A complete ERP for Indian retail/FMCG businesses (SuperGate demo data, Vadodara).
 
 
 A complete Enterprise Resource Planning app built with **Next.js 15 + React 19 + Prisma + PostgreSQL + Tailwind CSS**.
@@ -40,7 +40,7 @@ Open http://localhost:3000
 
 ```bash
 docker compose up -d
-# set DATABASE_URL=postgresql://postgres:postgres@localhost:5432/tajnova in .env
+# set DATABASE_URL=postgresql://postgres:postgres@localhost:5432/supergate in .env
 pnpm db:push
 pnpm db:seed
 ADMIN_EMAIL=admin@local.dev ADMIN_PASSWORD='change-me-123' pnpm create:admin

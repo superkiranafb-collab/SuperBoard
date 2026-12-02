@@ -1,5 +1,6 @@
 "use client";
 
+import ImageField from "@/components/ImageField";
 import { useState } from "react";
 import { Package, Upload, X, Loader2, Link2, ImageOff } from "lucide-react";
 import { Field, inputClass, btnPrimary, btnSecondary, StatusBadge, labelClass } from "@/components/ui";
@@ -50,39 +51,12 @@ export default function ProductForm({
   /** Signed URL of the stored image, resolved server-side (edit mode). */
   initialPreviewUrl?: string | null;
 }) {
-  const [imageValue, setImageValue] = useState(values?.imageUrl || "");
-  const [preview, setPreview] = useState<string | null>(initialPreviewUrl ?? (values?.imageUrl?.match(/^https?:/) ? values.imageUrl : null));
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [active, setActive] = useState(values?.active ?? true);
 
   const legacyUnit = values?.unit && !UNITS.includes(values.unit) ? values.unit : null;
 
-  async function onFilePick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError(null);
-    setPreview(URL.createObjectURL(file)); // instant local preview
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/documents", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Upload failed");
-      setImageValue(data.file.key);
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Upload failed");
-      setImageValue("");
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
-  }
-
   return (
     <form action={action} className="space-y-6">
-      <input type="hidden" name="imageUrl" value={imageValue} />
       {values?.id && <input type="hidden" name="id" value={values.id} />}
 
       {/* ---------- Header: identity + active toggle ---------- */}
@@ -204,66 +178,7 @@ export default function ProductForm({
           </Field>
         </div>
 
-        {/* ---------- Image ---------- */}
-        <div className="lg:col-span-2">
-          <p className={labelClass}>Product Image</p>
-          <div className="rounded-2xl border border-dashed border-ink-300 bg-canvas/50 p-4 flex flex-col items-center justify-center text-center min-h-56">
-            {preview ? (
-              <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={preview}
-                  alt="Product preview"
-                  className="w-40 h-40 object-cover rounded-2xl border border-line shadow-sm bg-white"
-                  onError={() => setPreview(null)}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPreview(null);
-                    setImageValue("");
-                  }}
-                  aria-label="Remove image"
-                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-pastel-red text-pastel-red-ink flex items-center justify-center shadow"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
-              <>
-                <span className="w-12 h-12 rounded-2xl bg-white text-ink-300 flex items-center justify-center border border-line">
-                  <ImageOff size={20} />
-                </span>
-                <p className="mt-3 text-xs font-semibold text-ink-500">No image yet</p>
-              </>
-            )}
-
-            <label className={cn(btnSecondary, "mt-4 cursor-pointer")}>
-              {uploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-              {uploading ? "Uploading…" : "Upload Image"}
-              <input type="file" accept="image/*" className="sr-only" onChange={onFilePick} disabled={uploading} />
-            </label>
-            {uploadError && <p className="mt-2 text-[11px] font-semibold text-brand-rose">{uploadError}</p>}
-            <p className="mt-2 text-[10px] text-ink-400">PNG/JPG/WebP · max 4 MB · stored in workspace storage</p>
-          </div>
-
-          <div className="mt-3">
-            <Field label="Or enter URL below">
-              <div className="relative">
-                <Link2 size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
-                <input
-                  value={imageValue.startsWith("docs/") ? "" : imageValue}
-                  onChange={(e) => {
-                    setImageValue(e.target.value);
-                    setPreview(e.target.value.match(/^https?:/) ? e.target.value : null);
-                  }}
-                  placeholder="https://…"
-                  className={cn(inputClass, "pl-9")}
-                />
-              </div>
-            </Field>
-          </div>
-        </div>
+        <div className="lg:col-span-2"><ImageField scope="product" initialValue={values?.imageUrl} initialPreviewUrl={initialPreviewUrl} label="Product image" /></div>
       </div>
 
       {/* ---------- Submit ---------- */}

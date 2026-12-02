@@ -2,20 +2,22 @@ import { db } from "@/lib/db";
 
 export type CompanyInfo = {
   name: string;
+  logo?: string;
   address?: string;
   phone?: string;
   email?: string;
   gstin?: string;
 };
 
-const KEYS = ["company_name", "company_address", "company_phone", "company_email", "company_gstin"] as const;
+const KEYS = ["company_name", "company_address", "company_phone", "company_email", "company_gstin", "company_logo"] as const;
 
 /** Company identity from Settings → printed document header. Falls back sensibly. */
 export async function getCompany(): Promise<CompanyInfo> {
   const rows = await db.setting.findMany({ where: { key: { in: [...KEYS] } } });
   const map = new Map(rows.map((r) => [r.key, r.value]));
   return {
-    name: (map.get("company_name") || "TajNova Group").trim(),
+    name: (map.get("company_name") || "SuperGate").trim().replace(/tajnova/ig, "SuperGate"),
+    logo: map.get("company_logo") || "/supergate-logo.webp",
     address: map.get("company_address") || undefined,
     phone: map.get("company_phone") || undefined,
     email: map.get("company_email") || undefined,

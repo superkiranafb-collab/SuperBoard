@@ -1,4 +1,5 @@
 "use client";
+import ImageField from "@/components/ImageField";
 
 import { useState } from "react";
 import { Users, Store, Network, Target, CalendarDays } from "lucide-react";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 export type PartnerOpt = { id: string; name: string; type: "distributor" | "super_stockist" };
 export type TeamValues = {
   id?: string;
+  imageUrl?: string | null;
   name?: string;
   email?: string | null;
   phone?: string | null;
@@ -66,6 +68,7 @@ export default function TeamForm({
 
   return (
     <form action={action} className="space-y-6">
+      <div className="sm:col-span-2"><ImageField scope="employee" initialValue={values?.imageUrl} label="Team member photo" /></div>
       {values?.id && <input type="hidden" name="id" value={values.id} />}
 
       {/* ---------- Header: identity + active toggle ---------- */}

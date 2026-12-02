@@ -1,5 +1,6 @@
 "use server";
 
+import { imageFromForm } from "@/lib/media";
 import { db } from "@/lib/db";
 import { getSession, COOKIE_NAME } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
@@ -40,7 +41,7 @@ export async function logoutAction() {
 const GST_RATES = [0, 5, 12, 18, 28, 40];
 const UNITS = ["pcs", "kg", "g", "L", "ml", "box", "packet"];
 
-function productDataFromForm(formData: FormData) {
+async function productDataFromForm(formData: FormData) {
   const gst = num(formData, "gstRate");
   const active = ["on", "true", "1"].includes(str(formData, "active").toLowerCase());
   return {
@@ -49,7 +50,7 @@ function productDataFromForm(formData: FormData) {
     description: str(formData, "description") || null,
     hsn: str(formData, "hsn") || null,
     gstRate: GST_RATES.includes(gst) ? gst : 18,
-    imageUrl: str(formData, "imageUrl") || null,
+    imageUrl: await imageFromForm(formData, "product"),
     active,
     categoryId: str(formData, "categoryId") || null,
     stock: Math.round(num(formData, "stock")),
@@ -65,7 +66,7 @@ function productDataFromForm(formData: FormData) {
 
 export async function createProduct(formData: FormData) {
   await guard("inventory");
-  const data = productDataFromForm(formData);
+  const data = await productDataFromForm(formData);
   if (!data.name || !data.sku) {
     throw new Error("Product name and SKU are required.");
   }
@@ -78,7 +79,7 @@ export async function createProduct(formData: FormData) {
 export async function updateProduct(formData: FormData) {
   await guard("inventory");
   const id = str(formData, "id");
-  const data = productDataFromForm(formData);
+  const data = await productDataFromForm(formData);
   if (!data.name || !data.sku) {
     throw new Error("Product name and SKU are required.");
   }
@@ -148,13 +149,14 @@ async function validProductIds(formData: FormData): Promise<string[]> {
   }
 }
 
-function customerDataFromForm(formData: FormData) {
+async function customerDataFromForm(formData: FormData) {
   const bool = (key: string) => {
     const v = str(formData, key).toLowerCase();
     return v === "on" || v === "true" || v === "1";
   };
   return {
     name: str(formData, "name"),
+    imageUrl: await imageFromForm(formData, "customer"),
     shopOwnerName: str(formData, "shopOwnerName") || null,
     shopName: str(formData, "shopName") || null,
     email: str(formData, "email") || null,
@@ -175,7 +177,7 @@ function customerDataFromForm(formData: FormData) {
 
 export async function createCustomer(formData: FormData) {
   await guard("sales");
-  const data = customerDataFromForm(formData);
+  const data = await customerDataFromForm(formData);
   if (!data.name || !data.shopName || !data.phone) {
     throw new Error("Customer Name, Shop Name and Phone Number are required.");
   }
@@ -199,7 +201,7 @@ export async function createCustomer(formData: FormData) {
 export async function updateCustomer(formData: FormData) {
   await guard("sales");
   const id = str(formData, "id");
-  const data = customerDataFromForm(formData);
+  const data = await customerDataFromForm(formData);
   if (!data.name || !data.shopName || !data.phone) {
     throw new Error("Customer Name, Shop Name and Phone Number are required.");
   }
@@ -236,6 +238,7 @@ export async function createSupplier(formData: FormData) {
   await db.supplier.create({
     data: {
       name: str(formData, "name"),
+      imageUrl: await imageFromForm(formData, "supplier"),
       email: str(formData, "email") || null,
       phone: str(formData, "phone") || null,
       address: str(formData, "address") || null,
@@ -254,6 +257,7 @@ export async function updateSupplier(formData: FormData) {
     where: { id },
     data: {
       name: str(formData, "name"),
+      imageUrl: await imageFromForm(formData, "supplier"),
       email: str(formData, "email") || null,
       phone: str(formData, "phone") || null,
       address: str(formData, "address") || null,
@@ -313,6 +317,7 @@ async function employeeDataFromForm(formData: FormData) {
 
   return {
     name: str(formData, "name"),
+    imageUrl: await imageFromForm(formData, "employee"),
     email: str(formData, "email") || null,
     phone: str(formData, "phone") || null,
     department: DEPARTMENTS.includes(department) ? department : department || "Sales",
@@ -845,6 +850,8 @@ export async function changePassword(formData: FormData) {
 
 export async function updateSettings(formData: FormData) {
   await guard("settings");
+  const logo = await imageFromForm(formData, "company", "company_logo");
+  if (logo !== undefined) await db.setting.upsert({ where: { key: "company_logo" }, update: { value: logo || "" }, create: { key: "company_logo", value: logo || "" } });
   const keys = [
     "company_name",
     "company_email",
@@ -861,7 +868,7 @@ export async function updateSettings(formData: FormData) {
     });
   }
   revalidatePath("/settings");
-  revalidatePath("/dashboard");
+  revalidatePath("/", "layout");
 }
 
 /* --------------------- Sales documents (Orders section) ----------------- */
@@ -1252,4 +1259,19 @@ export async function deleteReturn(formData: FormData) {
   await db.salesReturn.delete({ where: { id } });
   revalidatePath("/returns");
   redirect("/returns");
+}
+
+export async function updateMyProfile(formData: FormData) {
+  const user = await getSession();
+  if (!user) redirect("/login");
+  const name = str(formData, "name");
+  if (!name) throw Error("Name is required");
+  await db.user.update({ where: { id: user.id }, data: { name, avatar: await imageFromForm(formData, "user", "avatar") } });
+  revalidatePath("/", "layout");
+}
+
+export async function updateUserImage(formData: FormData) {
+  await guard("settings");
+  await db.user.update({ where: { id: str(formData, "id") }, data: { avatar: await imageFromForm(formData, "user", "avatar") } });
+  revalidatePath("/", "layout");
 }

@@ -1,4 +1,4 @@
-// Prisma schema for TajNova ERP
+// Prisma schema for SuperGate
 generator client {
   provider = "prisma-client-js"
 }
@@ -65,6 +65,7 @@ model Product {
 model Customer {
   id                    String            @id @default(cuid())
   customerCode          String?           @unique
+  imageUrl String?
   name                  String
   shopOwnerName         String?
   shopName              String?
@@ -218,6 +219,7 @@ model SalesReturnItem {
 
 model Supplier {
   id        String          @id @default(cuid())
+  imageUrl String?
   name      String
   email     String?
   phone     String?
@@ -343,6 +345,7 @@ model Invoice {
 
 model Employee {
   id                  String       @id @default(cuid())
+  imageUrl String?
   name                String
   email               String?
   phone               String?
@@ -573,4 +576,15 @@ model InventoryTransaction {
 
   @@index([productId])
   @@index([reason])
+}
+
+// Small, optimized entity images. Durable storage independent of external buckets.
+model MediaAsset {
+  id String @id @default(cuid())
+  scope String
+  mime String
+  content Bytes
+  createdBy String
+  createdAt DateTime @default(now())
+  @@index([scope])
 }

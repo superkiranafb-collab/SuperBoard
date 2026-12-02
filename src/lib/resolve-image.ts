@@ -8,6 +8,7 @@ export async function resolveImageUrl(imageUrl: string | null | undefined): Prom
   if (!imageUrl) return null;
   const v = imageUrl.trim();
   if (!v) return null;
+  if (v.startsWith("/api/images/")) return v;
   if (/^https?:\/\//i.test(v)) return v;
   try {
     return await getFiles().url(v, { expiresIn: 3600 });

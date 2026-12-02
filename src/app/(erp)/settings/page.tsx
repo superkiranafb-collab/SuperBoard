@@ -1,3 +1,5 @@
+import ImageField from "@/components/ImageField";
+import RecordImage from "@/components/RecordImage";
 import { Plus, KeyRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatDate, initials } from "@/lib/utils";
@@ -15,7 +17,7 @@ import {
 import DeleteButton from "@/components/DeleteButton";
 import DocumentsPanel from "@/components/DocumentsPanel";
 import NeonServicesCard from "@/components/NeonServicesCard";
-import { updateSettings, createUser, deleteUser, changePassword } from "@/lib/actions";
+import { updateSettings, createUser, deleteUser, changePassword, updateUserImage } from "@/lib/actions";
 import { canAccess, ROLES } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -47,8 +49,9 @@ export default async function SettingsPage() {
             Shown on printed invoices and documents.
           </p>
           <form action={updateSettings} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2"><ImageField scope="company" name="company_logo" initialValue={s.company_logo} initialPreviewUrl={s.company_logo || "/supergate-logo.webp"} label="Company logo" /></div>
             <Field label="Company name">
-              <input name="company_name" defaultValue={s.company_name || "TajNova Enterprises"} className={inputClass} />
+              <input name="company_name" defaultValue={(s.company_name || "SuperGate").replace(/tajnova/ig, "SuperGate")} className={inputClass} />
             </Field>
             <Field label="GSTIN">
               <input name="company_gstin" defaultValue={s.company_gstin || ""} placeholder="24ABCDE1234F1Z5" className={inputClass} />
@@ -100,7 +103,7 @@ export default async function SettingsPage() {
         <Card className="xl:col-span-2">
           <div className="p-5 pb-3">
             <h2 className="font-bold text-ink-900">User accounts</h2>
-            <p className="text-xs text-ink-500">People who can sign in to TajNova ERP</p>
+            <p className="text-xs text-ink-500">People who can sign in to SuperGate ERP</p>
           </div>
           <TableWrap>
             <thead>
@@ -117,12 +120,11 @@ export default async function SettingsPage() {
                 <tr key={u.id} className="hover:bg-canvas/60">
                   <Td>
                     <div className="flex items-center gap-3">
-                      <span className="w-9 h-9 rounded-full bg-pastel-blue text-pastel-blue-ink text-xs font-extrabold flex items-center justify-center">
-                        {initials(u.name)}
-                      </span>
+                      <RecordImage src={u.avatar} name={u.name} />
                       <span>
                         <span className="block font-semibold text-ink-900">{u.name}</span>
                         <span className="block text-xs text-ink-500">{u.email}</span>
+                        <details className="mt-2"><summary className="text-xs text-orange-600 cursor-pointer">Change photo</summary><form action={updateUserImage} className="mt-2 space-y-2"><input type="hidden" name="id" value={u.id}/><ImageField scope="user" name="avatar" initialValue={u.avatar} label="User photo"/><button type="submit" className={btnPrimary}>Save photo</button></form></details>
                       </span>
                     </div>
                   </Td>

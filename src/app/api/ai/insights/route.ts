@@ -94,7 +94,7 @@ export async function POST() {
       model,
       max_tokens: 160,
       messages: [
-        { role: "system", content: "You are TajNova ERP's retail analyst for an Indian FMCG/retail business. Reply in plain text, max 60 words, one concrete action. No markdown." },
+        { role: "system", content: "You are SuperGate ERP's retail analyst for an Indian FMCG/retail business. Reply in plain text, max 60 words, one concrete action. No markdown." },
         { role: "user", content: `Here are live numbers:\n${dataBlock}\n\nGive the single most important insight for the owner and one action to take.` },
       ],
     }),

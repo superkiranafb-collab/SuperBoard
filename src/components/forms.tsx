@@ -1,8 +1,10 @@
+import ImageField from "@/components/ImageField";
 import Link from "next/link";
 import { Field, inputClass, btnPrimary, btnSecondary } from "@/components/ui";
 
 type PartyValues = {
   id?: string;
+  imageUrl?: string | null;
   name?: string;
   email?: string | null;
   phone?: string | null;
@@ -24,6 +26,7 @@ export function PartyForm({
 }) {
   return (
     <form action={action} className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div className="sm:col-span-2"><ImageField scope="supplier" initialValue={values?.imageUrl} label="Supplier logo" /></div>
       {values?.id && <input type="hidden" name="id" value={values.id} />}
       <Field label="Name">
         <input name="name" required defaultValue={values?.name || ""} placeholder="Full name / company" className={inputClass} />

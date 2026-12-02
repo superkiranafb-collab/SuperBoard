@@ -252,7 +252,7 @@ export default async function DashboardPage({
   return (
     <div>
       <PageHeader
-        eyebrow="TajNova Workspace"
+        eyebrow="SuperGate Workspace"
         title="Dashboard"
         subtitle="A clear view of your business, today."
         action={

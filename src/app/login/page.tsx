@@ -60,11 +60,9 @@ export default function LoginPage() {
         <div className="absolute -bottom-40 -left-20 w-96 h-96 rounded-full bg-[#444CE7]/25 blur-3xl" />
         <div className="relative">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-pastel-green flex items-center justify-center font-extrabold text-lg text-brand-black">
-              T
-            </div>
+            <img src="/supergate-logo.webp" alt="SuperGate logo" className="w-12 h-12 rounded-xl" />
             <div>
-              <p className="font-extrabold text-xl leading-none">TajNova</p>
+              <p className="font-extrabold text-xl leading-none">SuperGate</p>
               <p className="text-xs text-white/60 tracking-widest uppercase mt-1">
                 ERP Suite
               </p>
@@ -105,17 +103,15 @@ export default function LoginPage() {
       <div className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-3 mb-8">
-            <div className="w-10 h-10 rounded-xl bg-pastel-green flex items-center justify-center font-extrabold text-brand-black">
-              T
-            </div>
-            <p className="font-extrabold text-lg">TajNova ERP</p>
+            <img src="/supergate-logo.webp" alt="SuperGate logo" className="w-12 h-12 rounded-xl" />
+            <p className="font-extrabold text-lg">SuperGate ERP</p>
           </div>
 
           <h2 className="text-2xl font-extrabold text-ink-900">
             Welcome back
           </h2>
           <p className="text-sm text-ink-500 mt-1 mb-8">
-            Sign in to your TajNova ERP account
+            Sign in to your SuperGate ERP account
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">

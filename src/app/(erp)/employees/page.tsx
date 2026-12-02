@@ -1,3 +1,4 @@
+import RecordImage from "@/components/RecordImage";
 import Link from "next/link";
 import { Plus, Pencil } from "lucide-react";
 import { db } from "@/lib/db";
@@ -62,9 +63,7 @@ export default async function EmployeesPage() {
               <tr key={e.id} className="hover:bg-canvas/60">
                 <Td>
                   <div className="flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-full bg-pastel-indigo text-pastel-indigo-ink text-xs font-extrabold flex items-center justify-center shrink-0">
-                      {initials(e.name)}
-                    </span>
+                    <RecordImage src={e.imageUrl} name={e.name} />
                     <span>
                       <span className="block font-semibold text-ink-900">{e.name}</span>
                       <span className="block text-xs text-ink-500">

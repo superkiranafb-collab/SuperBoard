@@ -20,7 +20,7 @@ async function main() {
     );
     process.exit(1);
   }
-  console.log("Seeding TajNova ERP…");
+  console.log("Seeding SuperGate ERP…");
 
   // Clean slate (dev only)
   await db.invoice.deleteMany();
@@ -108,16 +108,16 @@ async function main() {
   // Employees
   await db.employee.createMany({
     data: [
-      { name: "Rahul Patel", email: "rahul@tajnova.com", phone: "+91 98765 10001", department: "Sales", role: "Sales Manager", salary: 65000, status: "Active", joinDate: monthsAgo(14, 3) },
-      { name: "Sneha Desai", email: "sneha@tajnova.com", phone: "+91 98765 10002", department: "Accounts", role: "Accountant", salary: 48000, status: "Active", joinDate: monthsAgo(11, 8) },
-      { name: "Amit Shah", email: "amit@tajnova.com", phone: "+91 98765 10003", department: "Warehouse", role: "Warehouse Lead", salary: 52000, status: "Active", joinDate: monthsAgo(20, 15) },
-      { name: "Kavita Joshi", email: "kavita@tajnova.com", phone: "+91 98765 10004", department: "HR", role: "HR Executive", salary: 42000, status: "Active", joinDate: monthsAgo(8, 2) },
-      { name: "Vikram Rathod", email: "vikram@tajnova.com", phone: "+91 98765 10005", department: "Sales", role: "Sales Executive", salary: 38000, status: "Active", joinDate: monthsAgo(6, 20) },
-      { name: "Neha Patel", email: "neha@tajnova.com", phone: "+91 98765 10006", department: "Operations", role: "Operations Associate", salary: 40000, status: "On Leave", joinDate: monthsAgo(5, 10) },
-      { name: "Sanjay Mehta", email: "sanjay@tajnova.com", phone: "+91 98765 10007", department: "Warehouse", role: "Stock Clerk", salary: 30000, status: "Active", joinDate: monthsAgo(4, 1) },
-      { name: "Pooja Iyer", email: "pooja@tajnova.com", phone: "+91 98765 10008", department: "Marketing", role: "Marketing Executive", salary: 45000, status: "Active", joinDate: monthsAgo(3, 12) },
-      { name: "Arjun Nair", email: "arjun@tajnova.com", phone: "+91 98765 10009", department: "IT", role: "IT Support", salary: 55000, status: "Active", joinDate: monthsAgo(9, 25) },
-      { name: "Divya Rao", email: "divya@tajnova.com", phone: "+91 98765 10010", department: "Accounts", role: "Billing Executive", salary: 35000, status: "Inactive", joinDate: monthsAgo(16, 5) },
+      { name: "Rahul Patel", email: "rahul@supergate.com", phone: "+91 98765 10001", department: "Sales", role: "Sales Manager", salary: 65000, status: "Active", joinDate: monthsAgo(14, 3) },
+      { name: "Sneha Desai", email: "sneha@supergate.com", phone: "+91 98765 10002", department: "Accounts", role: "Accountant", salary: 48000, status: "Active", joinDate: monthsAgo(11, 8) },
+      { name: "Amit Shah", email: "amit@supergate.com", phone: "+91 98765 10003", department: "Warehouse", role: "Warehouse Lead", salary: 52000, status: "Active", joinDate: monthsAgo(20, 15) },
+      { name: "Kavita Joshi", email: "kavita@supergate.com", phone: "+91 98765 10004", department: "HR", role: "HR Executive", salary: 42000, status: "Active", joinDate: monthsAgo(8, 2) },
+      { name: "Vikram Rathod", email: "vikram@supergate.com", phone: "+91 98765 10005", department: "Sales", role: "Sales Executive", salary: 38000, status: "Active", joinDate: monthsAgo(6, 20) },
+      { name: "Neha Patel", email: "neha@supergate.com", phone: "+91 98765 10006", department: "Operations", role: "Operations Associate", salary: 40000, status: "On Leave", joinDate: monthsAgo(5, 10) },
+      { name: "Sanjay Mehta", email: "sanjay@supergate.com", phone: "+91 98765 10007", department: "Warehouse", role: "Stock Clerk", salary: 30000, status: "Active", joinDate: monthsAgo(4, 1) },
+      { name: "Pooja Iyer", email: "pooja@supergate.com", phone: "+91 98765 10008", department: "Marketing", role: "Marketing Executive", salary: 45000, status: "Active", joinDate: monthsAgo(3, 12) },
+      { name: "Arjun Nair", email: "arjun@supergate.com", phone: "+91 98765 10009", department: "IT", role: "IT Support", salary: 55000, status: "Active", joinDate: monthsAgo(9, 25) },
+      { name: "Divya Rao", email: "divya@supergate.com", phone: "+91 98765 10010", department: "Accounts", role: "Billing Executive", salary: 35000, status: "Inactive", joinDate: monthsAgo(16, 5) },
     ],
   });
 
@@ -241,8 +241,8 @@ async function main() {
   // Settings
   await db.setting.createMany({
     data: [
-      { key: "company_name", value: "TajNova Enterprises" },
-      { key: "company_email", value: "hello@tajnova.in" },
+      { key: "company_name", value: "SuperGate Enterprises" },
+      { key: "company_email", value: "hello@supergate.in" },
       { key: "company_phone", value: "+91 98765 00000" },
       { key: "company_address", value: "Plot 42, GIDC Makarpura, Vadodara, Gujarat 390010" },
       { key: "company_gstin", value: "24ABCDE1234F1Z5" },

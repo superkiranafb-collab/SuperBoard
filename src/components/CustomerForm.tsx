@@ -1,4 +1,5 @@
 "use client";
+import ImageField from "@/components/ImageField";
 
 import { useMemo, useState } from "react";
 import { Users, X, Plus, Store, Building2, PhoneCall, MapPinned, PackagePlus } from "lucide-react";
@@ -11,6 +12,7 @@ export type ProductOpt = { id: string; name: string; sku: string };
 
 export type CustomerValues = {
   id?: string;
+  imageUrl?: string | null;
   customerCode?: string | null;
   name?: string;
   shopOwnerName?: string | null;
@@ -83,6 +85,7 @@ export default function CustomerForm({
 
   return (
     <form action={action} className="space-y-6">
+      <div className="sm:col-span-2"><ImageField scope="customer" initialValue={values?.imageUrl} label="Customer photo / logo" /></div>
       <input type="hidden" name="preferredProductIds" value={JSON.stringify(preferred)} />
       {values?.id && <input type="hidden" name="id" value={values.id} />}
 

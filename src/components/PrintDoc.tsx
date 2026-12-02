@@ -30,7 +30,7 @@ export default function PrintDoc({
   number: string;
   date: Date | string;
   status?: string;
-  company: { name: string; address?: string; phone?: string; email?: string; gstin?: string };
+  company: { name: string; logo?: string; address?: string; phone?: string; email?: string; gstin?: string };
   party: { name: string; lines?: string[] };
   rows: PrintRow[];
   totals?: { label: string; value: string; strong?: boolean }[];
@@ -43,9 +43,7 @@ export default function PrintDoc({
       {/* Company + doc header */}
       <div className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-ink-900 pb-5">
         <div className="flex items-start gap-3 max-w-md">
-          <span className="w-11 h-11 rounded-2xl bg-brand-black text-white flex items-center justify-center font-extrabold text-lg shrink-0">
-            {company.name.trim().charAt(0).toUpperCase() || "T"}
-          </span>
+          <img src={company.logo || "/supergate-logo.webp"} alt={`${company.name} logo`} className="w-12 h-12 rounded-xl object-contain shrink-0" />
           <span>
             <span className="block font-extrabold text-[15px] leading-tight">{company.name}</span>
             {company.address && <span className="block text-[10px] text-ink-500 leading-snug mt-1">{company.address}</span>}

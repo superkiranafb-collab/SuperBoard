@@ -20,7 +20,7 @@ export default function ErpShell({
   companyName: string;
   pendingOrders: number;
   activeStaff: number;
-  directoryUsers: { name: string }[];
+  directoryUsers: { name: string; avatar?: string | null }[];
   userCount: number;
   dateLabel: string;
 }) {
@@ -48,7 +48,7 @@ export default function ErpShell({
           {children}
         </main>
         <footer className="px-6 pb-5 text-center text-[11px] text-ink-400">
-          {companyName} Business Suite · TajNova ERP · Next.js 15 · Prisma · PostgreSQL
+          {companyName} Business Suite · SuperGate ERP · Next.js 15 · Prisma · PostgreSQL
         </footer>
       </div>
     </div>

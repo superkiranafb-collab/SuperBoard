@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TajNova ERP — Business Management Suite",
+  title: "SuperGate ERP — Business Management Suite",
+  applicationName: "SuperGate",
+  icons: { icon: "/icon.png", apple: "/apple-icon.png" },
   description:
-    "TajNova ERP: inventory, sales, purchases, HR, finance and reports in one place.",
+    "SuperGate ERP: inventory, sales, purchases, HR, finance and reports in one place.",
 };
 
 export default function RootLayout({

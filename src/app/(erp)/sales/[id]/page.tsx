@@ -255,7 +255,7 @@ export default async function OrderDetailPage({
 
           {/* Company footer for print */}
           <div className="hidden print:block text-xs text-ink-500">
-            <p className="font-bold">{s.company_name || "TajNova Enterprises"}</p>
+            <p className="font-bold">{(s.company_name || "SuperGate").replace(/tajnova/ig, "SuperGate")}</p>
             <p>{s.company_address || ""}</p>
             <p>{s.company_phone || ""} · {s.company_email || ""}</p>
           </div>

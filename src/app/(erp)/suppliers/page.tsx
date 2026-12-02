@@ -1,3 +1,4 @@
+import RecordImage from "@/components/RecordImage";
 import Link from "next/link";
 import { Plus, Pencil } from "lucide-react";
 import { db } from "@/lib/db";
@@ -57,7 +58,7 @@ export default async function SuppliersPage() {
               return (
                 <tr key={s.id} className="hover:bg-canvas/60">
                   <Td>
-                    <p className="font-semibold text-ink-900">{s.name}</p>
+                    <div className="flex items-center gap-3"><RecordImage src={s.imageUrl} name={s.name} /><p className="font-semibold text-ink-900">{s.name}</p></div>
                     {s.gstin && <p className="text-xs text-ink-500">GSTIN {s.gstin}</p>}
                   </Td>
                   <Td>

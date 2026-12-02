@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import RecordImage from "@/components/RecordImage";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Menu, Search, Bell, Sparkles, SlidersHorizontal, LogOut, ChevronDown } from "lucide-react";
@@ -24,7 +26,7 @@ export default function Topbar({
   user: SessionUser;
   onMenu: () => void;
   dateLabel: string;
-  directoryUsers: { name: string }[];
+  directoryUsers: { name: string; avatar?: string | null }[];
   userCount: number;
 }) {
   const router = useRouter();
@@ -89,7 +91,7 @@ export default function Topbar({
               title={u.name}
               className={`w-8 h-8 rounded-full border-2 border-[#F2F7FD] text-[9px] font-extrabold flex items-center justify-center -ml-2 first:ml-0 ${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}
             >
-              {initials(u.name)}
+              <RecordImage src={u.avatar} name={u.name} className="w-7 h-7"/>
             </span>
           ))}
           {userCount > 3 && (
@@ -116,7 +118,7 @@ export default function Topbar({
             aria-label="Account menu"
           >
             <span className="w-9 h-9 rounded-xl bg-pastel-blue text-pastel-blue-ink text-[11px] font-extrabold flex items-center justify-center">
-              {initials(user.name)}
+              <RecordImage src={user.avatar} name={user.name} className="w-9 h-9"/>
             </span>
             <ChevronDown size={14} className="text-ink-400 hidden sm:block" />
           </button>
@@ -127,6 +129,7 @@ export default function Topbar({
                 <p className="text-sm font-extrabold text-ink-900">{user.name}</p>
                 <p className="text-[11px] text-ink-500">{user.email}</p>
               </div>
+              <Link href="/profile" onClick={()=>setMenuOpen(false)} className="block px-3 py-2 text-sm font-semibold hover:bg-canvas rounded-lg">My profile</Link>
               <form action={logoutAction}>
                 <button
                   type="submit"
