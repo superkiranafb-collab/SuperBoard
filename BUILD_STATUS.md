@@ -280,3 +280,10 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
 - ALL_IMPORT_INTEGRATION_TESTS_PASSED on an isolated PGlite database at localhost:5440: every destination, order replay idempotency, paid balances, purchase arithmetic, protected product stock, duplicate Skip/Update, stale update rejection, RBAC. Additional edge tests confirmed stock compensation, grouped lines, invalid date and missing-reference rejection.
 - ALL_IMPORT_BROWSER_TESTS_PASSED: .xlsx, selectable-text PDF, scanned PDF English OCR, automatic required mappings, preview, template download, module shortcut, 390px mobile layout and no browser errors. Test fixtures and setup scripts live under scripts/tests; fixtures were never written to production.
 - Production baseline checked after testing: 2 customers, 2 products, 3 suppliers, 0 orders, 0 ImportBatch rows. Preview screenshot: /home/user/deliverables/supergate-import-center.png.
+
+## Embedded per-module imports
+- Import Excel / PDF now opens inside each module, with a locked destination and module-specific template/mapping/history rather than navigation to the import center.
+- Added fresh-RBAC own-user history endpoint; refresh module data after reviewed apply; prevent closing during active operations.
+- Production build and TypeScript passed. Read-only Playwright validation passed on all 18 module routes, Excel automatic mapping, Escape close, mobile 390px width, and zero browser errors. No production test writes.
+- Screenshots: /home/user/deliverables/module-import-desktop.png and module-import-mobile.png.
+- Deployment remains blocked by the previously rejected GitHub credential; no new push attempted.
