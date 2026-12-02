@@ -185,7 +185,7 @@ restock idempotent→challan→manual invoice create+delete; print pages 200; al
 back to baseline (0 orders/invoices/payments; 2 customers; 1 product; 2 employees).
 Note: PDF = browser print; GSTIN line prints only when set in Settings. Quotation itself unchanged (no convert).
 
-## Add Purchase — GST bill-entry screen (2026-12-02) ✅ (local verified; push pending PAT)
+## Add Purchase — GST bill-entry screen (2026-12-02) ✅ DEPLOYED @ db1282f
 Rebuilt /purchases per the reference purchase-bill layout, literal labels kept.
 - Schema (additive, pushed to prod Neon): PurchaseOrder += reverseCharge, supplierPoNo/Date, billNumber,
   billDate/Time, paymentTerms, dueDate, stateOfSupply, ewayBillNo, transportName/VehicleNo/DeliveryDate/
@@ -206,4 +206,7 @@ Rebuilt /purchases per the reference purchase-bill layout, literal labels kept.
 - Verified locally over HTTP (action POSTs, TEST rows): bill math exact incl. 2% bill discount + round off
   (10,251), RCM + IGST@40% + 12% cess (4,560), payment terms/types persisted, Mark Received restocks
   (stock 0→10), print+detail+list 200. ALL TEST ROWS DELETED; product stock reset to 0 — prod back to baseline.
-- Remaining: push commit 65c4b40 to main (needs GitHub PAT), Vercel READY, curl-verify prod.
+- Pushed 2026-12-02 (db1282f); Vercel auto-deploy went live after ~70s. Prod curl-verified with admin session:
+  /purchases, /purchases/new 200 with all reference markers (Purchase Bill Entry, Reverse Charge, Payment Terms,
+  Net 60, Tax dropdown incl. IGST@40%, Transport, No. of copies); /purchases shows "Add Purchase"; sales-doc
+  modules and /finance + /dashboard still 200. Production DB unchanged (0 purchase rows — test data cleaned).
