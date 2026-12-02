@@ -607,3 +607,36 @@ model GeocodeCache {
   provider String
   updatedAt DateTime @default(now())
 }
+
+// Reviewed import staging and per-record audit; application is sequential/idempotent.
+model ImportBatch {
+  id String @id @default(cuid())
+  userId String
+  module String
+  fileName String
+  fileHash String
+  sourceType String
+  mapping Json
+  state String @default("review")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  entries ImportEntry[]
+  @@index([userId, createdAt])
+}
+model ImportEntry {
+  id String @id @default(cuid())
+  batchId String
+  batch ImportBatch @relation(fields:[batchId], references:[id], onDelete:Cascade)
+  line Int
+  sourceLines Json
+  payload Json
+  issues Json
+  warnings Json
+  matchedId String?
+  matched Json?
+  status String @default("ready")
+  targetId String?
+  result String?
+  updatedAt DateTime @updatedAt
+  @@unique([batchId,line])
+}

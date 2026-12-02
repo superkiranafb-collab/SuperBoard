@@ -31,6 +31,7 @@ import {
   Banknote,
   PackageCheck,
   Undo2,
+  Upload,
 } from "lucide-react";
 import { cn, initials } from "@/lib/utils";
 import type { SessionUser } from "@/lib/auth";
@@ -74,6 +75,7 @@ export default function Sidebar({
 
   const menu: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+    ...(can("crm") || can("sales") || can("inventory") || can("purchases") || can("manufacturing") || can("employees") || can("finance") ? [{ href: "/imports", label: "Import Data", icon: Upload }] : []),
   ];
 
   const crm: NavItem[] = can("crm")

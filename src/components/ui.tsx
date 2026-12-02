@@ -1,3 +1,4 @@
+import ImportShortcut from "@/components/ImportShortcut";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -128,7 +129,7 @@ export function PageHeader({
         </h1>
         {subtitle && <p className="text-sm text-ink-500 mt-1">{subtitle}</p>}
       </div>
-      {action && <div className="flex items-center gap-2">{action}</div>}
+      <div className="flex flex-wrap items-center gap-2"><ImportShortcut />{action}</div>
     </div>
   );
 }
