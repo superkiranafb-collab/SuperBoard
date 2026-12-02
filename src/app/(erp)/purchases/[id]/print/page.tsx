@@ -40,7 +40,7 @@ export default async function PurchasePrintPage({
     return {
       name: it.product.name,
       sku: it.product.sku,
-      unit: it.product.unit,
+      unit: it.unit || it.product.unit,
       qty: it.qty,
       freeQty: it.freeQty,
       batchNo: it.batchNo,

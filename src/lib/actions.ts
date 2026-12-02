@@ -604,6 +604,7 @@ export async function deleteOrder(formData: FormData) {
 type PurchaseLine = {
   productId: string;
   count?: number;
+  unit?: string;
   batchNo?: string;
   mfgDate?: string;
   expDate?: string;
@@ -632,8 +633,10 @@ export async function createPurchase(formData: FormData) {
   const copies = Math.max(1, Math.round(num(formData, "copies")) || 1);
   const paymentTerms = whitelist(str(formData, "paymentTerms"), PAYMENT_TERMS, "Custom");
   const paymentType = whitelist(str(formData, "paymentType"), PAYMENT_TYPES, "Credit");
+  const ALLOWED_UNITS = new Set(["pcs", "kg", "g", "L", "ml", "box", "packet"]);
   const items = (JSON.parse(str(formData, "items") || "[]") as PurchaseLine[])
-    .filter((i) => i.productId && i.qty > 0 && i.price >= 0);
+    .filter((i) => i.productId && i.qty > 0 && i.price >= 0)
+    .map((i) => ({ ...i, unit: i.unit && ALLOWED_UNITS.has(i.unit) ? i.unit : undefined }));
 
   if (!supplierId || items.length === 0) redirect("/purchases/new");
 
@@ -702,7 +705,8 @@ export async function createPurchase(formData: FormData) {
             qty: Math.round(i.qty),
             price: i.price,
             total: c.lineTotal,
-            count: Math.max(1, Math.round(i.count ?? 1)),
+            count: Math.max(1, Math.round(i.count || 1)),
+            unit: i.unit || null,
             batchNo: i.batchNo || null,
             mfgDate: mfg,
             expDate: exp,

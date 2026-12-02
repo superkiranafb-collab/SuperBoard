@@ -314,6 +314,7 @@ model PurchaseItem {
   price       Float
   total       Float
   count       Int           @default(1)
+  unit        String?
   batchNo     String?
   mfgDate     DateTime?
   expDate     DateTime?

@@ -11,17 +11,20 @@ export type SupplierOpt = { id: string; name: string; phone: string | null };
 export type ProductOpt = { id: string; name: string; sku: string; unit: string; costPrice: number };
 type Line = {
   productId: string;
-  count: number;
+  count: number | "";
+  unit: string;
   batchNo: string;
   expDate: string;
   mfgDate: string;
-  qty: number;
+  qty: number | "";
   freeQty: number;
   price: number;
   discountPct: number;
   taxLabel: string;
   cessPct: number;
 };
+
+const UNITS = ["pcs", "kg", "g", "L", "ml", "box", "packet"];
 
 const TAX_OPTIONS: { label: string; pct: number }[] = [
   { label: "- NONE", pct: 0 },
@@ -101,11 +104,12 @@ export default function PurchaseBillForm({
   const [lines, setLines] = useState<Line[]>([
     {
       productId: products[0]?.id || "",
-      count: 1,
+      count: "",
+      unit: products[0]?.unit || "pcs",
       batchNo: "",
       expDate: "",
       mfgDate: "",
-      qty: 1,
+      qty: "",
       freeQty: 0,
       price: products[0]?.costPrice || 0,
       discountPct: 0,
@@ -137,7 +141,8 @@ export default function PurchaseBillForm({
   const lineCalc = useMemo(
     () =>
       lines.map((l) => {
-        const base = l.qty * l.price;
+        const qtyNum = l.qty === "" ? 0 : l.qty;
+        const base = qtyNum * l.price;
         const disc = (base * Math.min(100, Math.max(0, l.discountPct))) / 100;
         const taxable = base - disc;
         const taxPct = taxPctOf(l.taxLabel);
@@ -156,25 +161,26 @@ export default function PurchaseBillForm({
   const grand = preDiscount - billDiscount;
   const roundOff = Math.round(grand) - grand;
   const total = Math.round(grand);
-  const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+  const totalQty = lines.reduce((s, l) => s + (l.qty === "" ? 0 : l.qty), 0);
 
   function updateLine(i: number, patch: Partial<Line>) {
     setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   }
   function onProductChange(i: number, productId: string) {
     const p = productById.get(productId);
-    updateLine(i, { productId, price: p?.costPrice ?? 0 });
+    updateLine(i, { productId, price: p?.costPrice ?? 0, unit: p?.unit || "pcs" });
   }
   function addLine() {
     setLines((prev) => [
       ...prev,
       {
         productId: products[0]?.id || "",
-        count: 1,
+        count: "",
+        unit: products[0]?.unit || "pcs",
         batchNo: "",
         expDate: "",
         mfgDate: "",
-        qty: 1,
+        qty: "",
         freeQty: 0,
         price: products[0]?.costPrice || 0,
         discountPct: 0,
@@ -190,12 +196,13 @@ export default function PurchaseBillForm({
   const itemsJson = JSON.stringify(
     lines.map((l) => ({
       productId: l.productId,
-      count: l.count,
       batchNo: l.batchNo,
       expDate: l.expDate,
       mfgDate: l.mfgDate,
-      qty: l.qty,
+      qty: l.qty === "" ? 0 : l.qty,
       freeQty: l.freeQty,
+      unit: l.unit,
+      count: l.count === "" ? 0 : l.count,
       price: l.price,
       discountPct: l.discountPct,
       taxLabel: l.taxLabel,
@@ -334,7 +341,6 @@ export default function PurchaseBillForm({
             <tbody>
               {lines.map((l, i) => {
                 const c = lineCalc[i];
-                const unit = productById.get(l.productId)?.unit || "pcs";
                 return (
                   <tr key={i} className="border-t border-line align-middle">
                     <td className="px-2 py-1.5 text-center font-bold text-ink-400">{i + 1}</td>
@@ -348,7 +354,7 @@ export default function PurchaseBillForm({
                       </select>
                     </td>
                     <td className="px-2 py-1.5">
-                      <input type="number" min="1" value={l.count} onChange={(e) => updateLine(i, { count: Math.max(1, Number(e.target.value) || 1) })} className={cellSm} aria-label="Count" />
+                      <input type="number" min="1" value={l.count} placeholder="—" onChange={(e) => updateLine(i, { count: e.target.value === "" ? "" : Math.max(1, Number(e.target.value) || 1) })} className={cellSm} aria-label="Count" />
                     </td>
                     <td className="px-2 py-1.5">
                       <input value={l.batchNo} onChange={(e) => updateLine(i, { batchNo: e.target.value })} placeholder="—" className={cell} />
@@ -360,12 +366,18 @@ export default function PurchaseBillForm({
                       <input type="date" value={l.mfgDate} onChange={(e) => updateLine(i, { mfgDate: e.target.value })} className={cell} aria-label="Mfg date" />
                     </td>
                     <td className="px-2 py-1.5">
-                      <input type="number" min="1" required value={l.qty} onChange={(e) => updateLine(i, { qty: Math.max(1, Number(e.target.value) || 1) })} className={cn(cell, "text-right")} aria-label="Quantity" />
+                      <input type="number" min="1" required value={l.qty} placeholder="0" onChange={(e) => updateLine(i, { qty: e.target.value === "" ? "" : Math.max(1, Number(e.target.value) || 1) })} className={cn(cell, "text-right")} aria-label="Quantity" />
                     </td>
                     <td className="px-2 py-1.5">
                       <input type="number" min="0" step="0.01" value={l.freeQty} onChange={(e) => updateLine(i, { freeQty: Math.max(0, Number(e.target.value) || 0) })} className={cn(cell, "text-right")} aria-label="Free quantity" />
                     </td>
-                    <td className="px-2 py-1.5 text-center font-bold text-ink-500">{unit}</td>
+                    <td className="px-2 py-1.5">
+                      <select value={l.unit} onChange={(e) => updateLine(i, { unit: e.target.value })} className={cell} aria-label="Unit">
+                        {(!UNITS.includes(l.unit) && l.unit ? [l.unit, ...UNITS] : UNITS).map((u) => (
+                          <option key={u} value={u}>{u}</option>
+                        ))}
+                      </select>
+                    </td>
                     <td className="px-2 py-1.5">
                       <input type="number" min="0" step="0.01" required value={l.price} onChange={(e) => updateLine(i, { price: Math.max(0, Number(e.target.value) || 0) })} className={cn(cell, "text-right")} aria-label="Price per unit" />
                     </td>

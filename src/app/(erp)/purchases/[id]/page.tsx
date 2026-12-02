@@ -121,7 +121,7 @@ export default async function PurchaseDetailPage({
                     </Td>
                     <Td className="text-ink-500">{it.batchNo || "—"}</Td>
                     <Td className="text-ink-500">{it.expDate ? formatDate(it.expDate) : "—"}</Td>
-                    <Td className="text-right">{it.qty} {it.product.unit}</Td>
+                    <Td className="text-right">{it.qty} {it.unit || it.product.unit}</Td>
                     <Td className="text-right">{formatCurrency(it.price)}</Td>
                     <Td className="text-ink-500">{it.taxLabel}{it.cessPct > 0 ? ` +${it.cessPct}% cess` : ""}</Td>
                     <Td className="text-right font-bold">{formatCurrency(it.total)}</Td>

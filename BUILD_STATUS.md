@@ -210,3 +210,13 @@ Rebuilt /purchases per the reference purchase-bill layout, literal labels kept.
   /purchases, /purchases/new 200 with all reference markers (Purchase Bill Entry, Reverse Charge, Payment Terms,
   Net 60, Tax dropdown incl. IGST@40%, Transport, No. of copies); /purchases shows "Add Purchase"; sales-doc
   modules and /finance + /dashboard still 200. Production DB unchanged (0 purchase rows — test data cleaned).
+
+## Add Purchase — count/qty blank + selectable unit (2026-12-02) ✅ DEPLOYED
+Feedback: "qty and count is not same so make blank i will put it by myself, also unit also select by my self".
+- Items grid: Count and Qty now start EMPTY (Qty still required — browser blocks empty submit; server drops
+  qty<=0 lines as before). Line Unit is now a per-line SELECT (pcs/kg/g/L/ml/box/packet — same UNITS list
+  as ProductForm, legacy values preserved as an extra option, switching product resets it to the product's unit).
+- PurchaseItem += unit (nullable, additive db push to prod Neon — verified live). createPurchase whitelists
+  units to the 7 known values and persists them; detail + print views show line unit (fallback product.unit).
+- Verified locally (TEST rows, since deleted): bill saved with count=5/unit=box/qty=3; print shows "box";
+  math + round-off correct (₹3,103). Prod back to baseline (0 POs, stock 0).
