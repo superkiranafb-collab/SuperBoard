@@ -267,28 +267,61 @@ model OrderItem {
 }
 
 model PurchaseOrder {
-  id         String         @id @default(cuid())
-  number     String         @unique
-  supplierId String
-  supplier   Supplier       @relation(fields: [supplierId], references: [id])
-  date       DateTime       @default(now())
-  status     String         @default("Ordered") // Ordered, Received, Cancelled
-  total      Float
-  notes      String?
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-  items      PurchaseItem[]
+  id               String         @id @default(cuid())
+  number           String         @unique
+  supplierId       String
+  supplier         Supplier       @relation(fields: [supplierId], references: [id])
+  date             DateTime       @default(now())
+  status           String         @default("Ordered") // Ordered, Received, Cancelled
+  total            Float
+  notes            String?
+  reverseCharge    Boolean        @default(false)
+  supplierPoNo     String?
+  supplierPoDate   DateTime?
+  billNumber       String?
+  billDate         DateTime?
+  billTime         String?
+  paymentTerms     String? // Custom, Due On Receipt, Net 15, Net 30, Net 45, Net 60
+  dueDate          DateTime?
+  stateOfSupply    String?
+  ewayBillNo       String?
+  transportName    String?
+  vehicleNo        String?
+  deliveryDate     DateTime?
+  deliveryLocation String?
+  termsTitle       String?
+  terms            String?
+  paymentType      String?
+  referenceNo      String?
+  copies           Int            @default(1)
+  discountPct      Float          @default(0)
+  discountAmt      Float          @default(0)
+  taxTotal         Float          @default(0)
+  cessTotal        Float          @default(0)
+  roundOff         Float          @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  items            PurchaseItem[]
 }
 
 model PurchaseItem {
-  id         String        @id @default(cuid())
-  purchaseId String
-  purchase   PurchaseOrder @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
-  productId  String
-  product    Product       @relation(fields: [productId], references: [id])
-  qty        Int
-  price      Float
-  total      Float
+  id          String        @id @default(cuid())
+  purchaseId  String
+  purchase    PurchaseOrder @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product       @relation(fields: [productId], references: [id])
+  qty         Int
+  price       Float
+  total       Float
+  count       Int           @default(1)
+  batchNo     String?
+  mfgDate     DateTime?
+  expDate     DateTime?
+  freeQty     Float         @default(0)
+  discountPct Float         @default(0)
+  taxLabel    String        @default("GST@18%")
+  taxPct      Float         @default(18)
+  cessPct     Float         @default(0)
 }
 
 model Invoice {

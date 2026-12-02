@@ -601,34 +601,123 @@ export async function deleteOrder(formData: FormData) {
 
 /* -------------------------------- Purchases ------------------------------ */
 
+type PurchaseLine = {
+  productId: string;
+  count?: number;
+  batchNo?: string;
+  mfgDate?: string;
+  expDate?: string;
+  qty: number;
+  freeQty?: number;
+  price: number;
+  discountPct?: number;
+  taxLabel?: string;
+  taxPct?: number;
+  cessPct?: number;
+};
+
+const PAYMENT_TERMS = ["Custom", "Due On Receipt", "Net 15", "Net 30", "Net 45", "Net 60"];
+const PAYMENT_TYPES = ["Cash", "UPI", "Bank Transfer", "Cheque", "Credit", "RTGS", "NEFT"];
+
 export async function createPurchase(formData: FormData) {
   await guard("purchases");
   const supplierId = str(formData, "supplierId");
-  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
+  const invDate = parseDateOrNull(str(formData, "billDate")) || new Date();
+  const dueDate = parseDateOrNull(str(formData, "dueDate"));
+  const supplierPoDate = parseDateOrNull(str(formData, "supplierPoDate"));
+  const deliveryDate = parseDateOrNull(str(formData, "deliveryDate"));
   const notes = str(formData, "notes") || null;
+  const reverseCharge = ["on", "true", "1"].includes(str(formData, "reverseCharge").toLowerCase());
+  const billDiscountPct = Math.max(0, num(formData, "discountPct"));
+  const copies = Math.max(1, Math.round(num(formData, "copies")) || 1);
+  const paymentTerms = whitelist(str(formData, "paymentTerms"), PAYMENT_TERMS, "Custom");
+  const paymentType = whitelist(str(formData, "paymentType"), PAYMENT_TYPES, "Credit");
+  const items = (JSON.parse(str(formData, "items") || "[]") as PurchaseLine[])
+    .filter((i) => i.productId && i.qty > 0 && i.price >= 0);
+
   if (!supplierId || items.length === 0) redirect("/purchases/new");
 
-  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+  // Per-line math: base → line discount → taxable value → tax + cess
+  const computed = items.map((i) => {
+    const base = i.qty * i.price;
+    const discountPct = Math.min(100, Math.max(0, i.discountPct ?? 0));
+    const disc = (base * discountPct) / 100;
+    const taxable = base - disc;
+    const taxPct = Math.max(0, i.taxPct ?? 18);
+    const cessPct = Math.max(0, i.cessPct ?? 0);
+    const tax = (taxable * taxPct) / 100;
+    const cess = (taxable * cessPct) / 100;
+    return { ...i, base, discountPct, disc, taxable, taxPct, cessPct, tax, cess, lineTotal: taxable + tax + cess };
+  });
+
+  const subtotal = computed.reduce((s, c) => s + c.taxable, 0);
+  const taxTotal = computed.reduce((s, c) => s + c.tax, 0);
+  const cessTotal = computed.reduce((s, c) => s + c.cess, 0);
+  const preBillDiscount = subtotal + taxTotal + cessTotal;
+  const billDiscount = (preBillDiscount * billDiscountPct) / 100;
+  const grand = preBillDiscount - billDiscount;
+  const roundOff = Math.round(grand) - grand;
+  const total = Math.round(grand);
+
   const count = await db.purchaseOrder.count();
 
-  await db.purchaseOrder.create({
+  const created = await db.purchaseOrder.create({
     data: {
       number: nextNumber("PO", count),
       supplierId,
+      date: invDate,
       total,
       notes,
+      reverseCharge,
+      supplierPoNo: str(formData, "supplierPoNo") || null,
+      supplierPoDate,
+      billNumber: str(formData, "billNumber") || null,
+      billDate: invDate,
+      billTime: str(formData, "billTime") || null,
+      paymentTerms,
+      dueDate,
+      stateOfSupply: str(formData, "stateOfSupply") || null,
+      ewayBillNo: str(formData, "ewayBillNo") || null,
+      transportName: str(formData, "transportName") || null,
+      vehicleNo: str(formData, "vehicleNo") || null,
+      deliveryDate,
+      deliveryLocation: str(formData, "deliveryLocation") || null,
+      termsTitle: str(formData, "termsTitle") || null,
+      terms: str(formData, "terms") || null,
+      paymentType,
+      referenceNo: str(formData, "referenceNo") || null,
+      copies,
+      discountPct: billDiscountPct,
+      discountAmt: billDiscount,
+      taxTotal,
+      cessTotal,
+      roundOff,
       items: {
-        create: items.map((i) => ({
-          productId: i.productId,
-          qty: i.qty,
-          price: i.price,
-          total: i.qty * i.price,
-        })),
+        create: items.map((i, idx) => {
+          const c = computed[idx];
+          const mfg = parseDateOrNull(i.mfgDate || "");
+          const exp = parseDateOrNull(i.expDate || "");
+          return {
+            productId: i.productId,
+            qty: Math.round(i.qty),
+            price: i.price,
+            total: c.lineTotal,
+            count: Math.max(1, Math.round(i.count ?? 1)),
+            batchNo: i.batchNo || null,
+            mfgDate: mfg,
+            expDate: exp,
+            freeQty: Math.max(0, i.freeQty ?? 0),
+            discountPct: c.discountPct,
+            taxLabel: i.taxLabel || "GST@18%",
+            taxPct: c.taxPct,
+            cessPct: c.cessPct,
+          };
+        }),
       },
     },
   });
   revalidatePath("/purchases");
-  redirect("/purchases");
+  redirect(`/purchases/${created.id}`);
 }
 
 export async function updatePurchaseStatus(formData: FormData) {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Plus, CheckCircle2, XCircle } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -37,10 +38,10 @@ export default async function PurchasesPage() {
       <PageHeader
         eyebrow="Procurement"
         title="Purchases"
-        subtitle={`${purchases.length} purchase orders · ${formatCurrency(totalPurchases)} total`}
+        subtitle={`${purchases.length} purchase bills · ${formatCurrency(totalPurchases)} total`}
         action={
           <NewButton href="/purchases/new">
-            <Plus size={16} /> New purchase order
+            <Plus size={16} /> Add Purchase
           </NewButton>
         }
       />
@@ -50,6 +51,7 @@ export default async function PurchasesPage() {
           <thead>
             <tr>
               <Th>PO #</Th>
+              <Th>Bill #</Th>
               <Th>Supplier</Th>
               <Th>Date</Th>
               <Th>Items</Th>
@@ -61,7 +63,12 @@ export default async function PurchasesPage() {
           <tbody>
             {purchases.map((p) => (
               <tr key={p.id} className="hover:bg-canvas/60">
-                <Td className="font-semibold text-brand-blue">{p.number}</Td>
+                <Td>
+                  <Link href={`/purchases/${p.id}`} className="font-semibold text-brand-blue hover:underline">
+                    {p.number}
+                  </Link>
+                </Td>
+                <Td className="text-ink-500">{p.billNumber || "—"}</Td>
                 <Td>{p.supplier.name}</Td>
                 <Td className="text-ink-500">{formatDate(p.date)}</Td>
                 <Td>{p._count.items}</Td>
@@ -106,11 +113,11 @@ export default async function PurchasesPage() {
         </TableWrap>
         {purchases.length === 0 && (
           <EmptyState
-            title="No purchase orders yet"
-            description="Create a purchase order to restock inventory from suppliers."
+            title="No purchase bills yet"
+            description="Add a GST purchase bill to restock inventory from suppliers."
             action={
               <NewButton href="/purchases/new">
-                <Plus size={16} /> New purchase order
+                <Plus size={16} /> Add Purchase
               </NewButton>
             }
           />

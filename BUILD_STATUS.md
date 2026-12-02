@@ -184,3 +184,26 @@ Verified E2E (TEST customer/product): PF→convert→SO+INV+stock decrement→pa
 restock idempotent→challan→manual invoice create+delete; print pages 200; all TEST rows removed — production
 back to baseline (0 orders/invoices/payments; 2 customers; 1 product; 2 employees).
 Note: PDF = browser print; GSTIN line prints only when set in Settings. Quotation itself unchanged (no convert).
+
+## Add Purchase — GST bill-entry screen (2026-12-02) ✅ (local verified; push pending PAT)
+Rebuilt /purchases per the reference purchase-bill layout, literal labels kept.
+- Schema (additive, pushed to prod Neon): PurchaseOrder += reverseCharge, supplierPoNo/Date, billNumber,
+  billDate/Time, paymentTerms, dueDate, stateOfSupply, ewayBillNo, transportName/VehicleNo/DeliveryDate/
+  Location, termsTitle/Terms, paymentType/referenceNo/copies, discountPct/Amt, taxTotal, cessTotal, roundOff.
+  PurchaseItem += count, batchNo, mfg/expDate, freeQty, discountPct, taxLabel/taxPct, cessPct.
+- NEW client form /purchases/new (PurchaseBillForm): Reverse Charge checkbox; Search by Name/Phone filter;
+  phone auto-fill; PO No/Date, E-Way Bill, Bill Number/Date/Time, Payment Terms (Custom/Due On Receipt/
+  Net 15/30/45/60 — auto due-date, editable only for Custom), State of Supply; wide items grid (#, Item,
+  Count, Batch No., Exp. Date, Mfg. Date, Qty, Free Qty, Unit, Price/Unit, Without Tax, Disc %, AMOUNT,
+  tax dropdown — IGST/GST 0–40%, Exempted, GST@6% + CESS % per line); Transport block; Terms & Conditions
+  block (title, payment type, reference no., "No. of copies"); Discount % + ₹ mirror; Round Off; big Total.
+- Server-authoritative math in createPurchase (rewritten): per line base→disc→taxable→tax+cess; bill
+  discount via discountPct; roundOff = round(grand)−grand; total = round(grand). Whitelists for payment
+  terms/types. Item filter productId && qty>0 && price>=0. createPurchase now redirects to the new bill.
+- NEW /purchases/[id] detail (meta grid, items with batch/expiry, transport+terms, totals card,
+  Receive/Cancel/Delete actions) and /purchases/[id]/print (PurchaseBillDoc: company header, supplier,
+  transport, per-line tax breakup, RCM notice, T&C, round-off). List page links to detail, shows Bill #.
+- Verified locally over HTTP (action POSTs, TEST rows): bill math exact incl. 2% bill discount + round off
+  (10,251), RCM + IGST@40% + 12% cess (4,560), payment terms/types persisted, Mark Received restocks
+  (stock 0→10), print+detail+list 200. ALL TEST ROWS DELETED; product stock reset to 0 — prod back to baseline.
+- Remaining: push commit 65c4b40 to main (needs GitHub PAT), Vercel READY, curl-verify prod.
