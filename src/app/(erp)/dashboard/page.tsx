@@ -33,6 +33,7 @@ import { BarsChart, GoalGauge } from "@/components/Charts";
 import SmartBanner from "@/components/SmartBanner";
 import AiInsightsCard from "@/components/AiInsightsCard";
 import LiveOrderFeed from "@/components/LiveOrderFeed";
+import LiveSalesWorldMap from "@/components/LiveSalesWorldMap";
 
 export const dynamic = "force-dynamic";
 
@@ -295,6 +296,8 @@ export default async function DashboardPage({
           delta={deltaOf(aovDelta)}
         />
       </div>
+
+      <LiveSalesWorldMap />
 
       {/* --------------------- Chart + performance row ----------------------- */}
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 mb-5">

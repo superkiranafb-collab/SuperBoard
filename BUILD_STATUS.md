@@ -220,3 +220,19 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
   units to the 7 known values and persists them; detail + print views show line unit (fallback product.unit).
 - Verified locally (TEST rows, since deleted): bill saved with count=5/unit=box/qty=3; print shows "box";
   math + round-off correct (₹3,103). Prod back to baseline (0 POs, stock 0).
+
+## Live customer/sales globe — local implementation (not deployed)
+- Added Aceternity-style three-globe / React Three Fiber globe, dynamically loaded on the dashboard. Official shadcn command hit npm E404; adapted official globe registry source directly with stable React 19-compatible dependencies.
+- Authenticated, dashboard-RBAC-protected GET /api/dashboard/globe aggregates actual non-cancelled sales for rolling 12 months and maps customer cities. No database writes or demo records.
+- Color-coded customer / sales / distributor / super-stockist points, pulsing location rings, and animated arcs only for actual customer sales with a mapped assigned distributor. Unknown cities are disclosed and retained in sales totals.
+- Client polls every 15 seconds while visible, refreshes on focus and manually, retains last snapshot on errors. WebGL error fallback preserves customer list and totals.
+- Production build passed. Browser checks: globe renders, polling runs twice over 18 seconds, real data returned 2 mapped customers / 0 orders. Preview: /home/user/deliverables/live-customer-globe-preview.png.
+- Not pushed or deployed; production remains unchanged.
+
+## Reference-style world sales intelligence map — local, not deployed
+- User chose to REPLACE the rotating globe with the uploaded environmental-dashboard-inspired flat map. Removed both prior map/globe placements and unused dashboard-side geography aggregation.
+- New LiveSalesWorldMap: light enterprise UI, stylized green relief SVG countries, sales-dependent country tint, pulsing clustered customer markers, keyboard/click selection card and zoom/reset controls. Relief explicitly labeled decorative; no risk data fabricated.
+- Authenticated dashboard-RBAC endpoint /api/dashboard/sales-map: customer/city/territory/type, real non-cancelled sales in 30/90/365-day windows, projected city coordinates, country lookup, zero-filled monthly trends. Unknown cities retained in totals/list.
+- Refresh every 15s while visible + on focus/manual; stale-data warning. Working search, area/type/period filters, export of filtered CSV, area ranking, customer-type distribution, trend and full customer list.
+- Build passed. Browser verified: 2 refreshes, 2 customers correctly located in India, keyboard marker selection, empty search, 30-day selection, CSV download, 390px mobile with no horizontal overflow, unauthenticated redirect. No production writes.
+- Preview: /home/user/deliverables/sales-intelligence-map-preview.png. NOT pushed/deployed.
