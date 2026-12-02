@@ -3,9 +3,7 @@ import { getSession } from "@/lib/auth";
 import { canAccess } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { cityCoords, displayArea } from "@/lib/geo";
-import { projectPoint } from "@/lib/geo-project";
-import { geoContains } from "d3-geo";
-import countries from "@/lib/globe-countries.json";
+import { addressHash, addressQuery, geocoderConfig } from "@/lib/address-geocoding";
 import type { SalesMapCustomer, SalesMapSnapshot } from "@/lib/sales-map-types";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
@@ -17,7 +15,7 @@ export async function GET(request: NextRequest) {
   const until = new Date(); const since = new Date(until.getTime() - days * 86400000);
   try {
     const [customers, orders] = await Promise.all([
-      db.customer.findMany({ select: { id: true, name: true, city: true, territory: true, active: true, isDistributor: true, isSuperStockist: true } }),
+      db.customer.findMany({ select: { id: true, name: true, city: true, territory: true, address: true, village: true, district: true, state: true, postalCode: true, country: true, active: true, isDistributor: true, isSuperStockist: true } }),
       db.order.findMany({ where: { status: { not: "Cancelled" }, date: { gte: since, lte: until } }, select: { customerId: true, date: true, total: true } }),
     ]);
     const monthDates: Date[] = [];
@@ -31,14 +29,17 @@ export async function GET(request: NextRequest) {
       const idx = monthKeys.indexOf(key(o.date)); if (idx >= 0) s.trend[idx] += o.total;
       sales.set(o.customerId, s);
     }
+    const caches = await db.geocodeCache.findMany({ where: { id: { in: customers.map(addressHash) } } });
+    const cacheMap = new Map(caches.map(c => [c.id,c]));
     const points: SalesMapCustomer[] = customers.filter(c => c.active || sales.has(c.id)).map(c => {
-      const coords = cityCoords(c.city);
-      const xy = coords ? projectPoint(coords[1], coords[0]) : null;
-      const country = coords ? countries.features.find(f => geoContains(f as never, [coords[1], coords[0]])) : null;
+      const cache = cacheMap.get(addressHash(c));
+      const resolved = cache?.latitude != null && cache.longitude != null;
+      const fallback = cityCoords(c.city);
       const s = sales.get(c.id);
-      return { id: c.id, name: c.name, city: c.city || "Unknown city", area: displayArea(c.territory || c.city), kind: c.isSuperStockist ? "superStockist" : c.isDistributor ? "distributor" : "customer", revenue: s?.revenue ?? 0, orders: s?.orders ?? 0, x: xy?.[0] ?? null, y: xy?.[1] ?? null, countryId: country ? String(country.id) : null, trend: s?.trend ?? monthKeys.map(() => 0) };
+      return { id: c.id, name: c.name, city: c.city || "Unknown city", area: displayArea(c.territory || c.village || c.city), address: c.address || "", village: c.village || cache?.village || "", district: c.district || cache?.district || "", state: c.state || cache?.state || "", postalCode: c.postalCode || "", kind: c.isSuperStockist ? "superStockist" : c.isDistributor ? "distributor" : "customer", revenue: s?.revenue ?? 0, orders: s?.orders ?? 0, latitude: resolved ? cache!.latitude : fallback?.[0] ?? null, longitude: resolved ? cache!.longitude : fallback?.[1] ?? null, locationZoom: !resolved ? 11 : /state|region|country/.test(cache?.precision || "") ? 6 : /county|district/.test(cache?.precision || "") ? 9 : /city|town|municipality/.test(cache?.precision || "") ? 11 : /village|suburb|hamlet/.test(cache?.precision || "") ? 14 : 16, locationStatus: resolved ? cache!.status : cache?.status || (fallback ? "city_approximate" : "pending"), locationLabel: resolved ? `${cache!.status === "ambiguous" ? "Needs review" : "Automatic match"} · ${cache!.precision || "approximate"} · ${cache!.displayName || ""}` : fallback ? "Approximate city centre — not the shop address" : "Address not located", trend: s?.trend ?? monthKeys.map(() => 0) };
     });
-    const result: SalesMapSnapshot = { customers: points, months: monthDates.map(d => d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" })), updatedAt: until.toISOString(), days };
+    const pending = customers.filter(c => { const cache = cacheMap.get(addressHash(c)); return c.active && addressQuery(c) && (!cache || ((cache.status === "error" || cache.status === "processing") && cache.updatedAt.getTime() < Date.now()-86400000)); }).length;
+    const result: SalesMapSnapshot = { customers: points, months: monthDates.map(d => d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" })), updatedAt: until.toISOString(), days, geocoderConfigured: !!(await geocoderConfig()), geocodingPending: pending, canGeocode: canAccess(user.role,"sales") || canAccess(user.role,"settings"), tileUrl: process.env.MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png", tileAttribution: process.env.MAP_TILE_ATTRIBUTION || "© OpenStreetMap contributors" };
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch { return NextResponse.json({ error: "Unable to load sales map" }, { status: 503 }); }
 }

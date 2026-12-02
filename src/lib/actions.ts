@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash, createCipheriv, randomBytes } from "node:crypto";
 import { imageFromForm } from "@/lib/media";
 import { db } from "@/lib/db";
 import { getSession, COOKIE_NAME } from "@/lib/auth";
@@ -164,6 +165,12 @@ async function customerDataFromForm(formData: FormData) {
     mobile: str(formData, "mobile") || null,
     address: str(formData, "address") || null,
     city: str(formData, "city") || null,
+    village: str(formData, "village") || null,
+    district: str(formData, "district") || null,
+    state: str(formData, "state") || null,
+    postalCode: str(formData, "postalCode") || null,
+    country: str(formData, "country") || null,
+
     territory: str(formData, "territory") || null,
     gstin: str(formData, "gstin") || null,
     beat: str(formData, "beat") || null,
@@ -1274,4 +1281,23 @@ export async function updateUserImage(formData: FormData) {
   await guard("settings");
   await db.user.update({ where: { id: str(formData, "id") }, data: { avatar: await imageFromForm(formData, "user", "avatar") } });
   revalidatePath("/", "layout");
+}
+
+export async function updateMapGeocoding(formData: FormData) {
+  await guard("settings");
+  const remove = formData.get("remove_geocoder") === "on";
+  const apiKey = str(formData, "geoapify_key");
+  if (remove) {
+    await db.setting.deleteMany({where:{key:"geocoder_api_key_encrypted"}});
+  } else if (apiKey) {
+    if (!process.env.JWT_SECRET) throw Error("Configure JWT_SECRET before storing a provider key.");
+    if (!/^[A-Za-z0-9_-]{16,256}$/.test(apiKey)) throw Error("Invalid provider key format.");
+    const key = createHash("sha256").update(process.env.JWT_SECRET).digest();
+    const iv = randomBytes(12);const cipher = createCipheriv("aes-256-gcm",key,iv);
+    const body = Buffer.concat([cipher.update(apiKey),cipher.final()]);
+    const value = [iv,cipher.getAuthTag(),body].map(v=>v.toString("base64")).join(".");
+    await db.setting.upsert({where:{key:"geocoder_api_key_encrypted"},create:{key:"geocoder_api_key_encrypted",value},update:{value}});
+    await db.geocodeCache.deleteMany({where:{status:{in:["error","processing"]}}});
+  }
+  revalidatePath("/settings");
 }

@@ -21,6 +21,11 @@ export type CustomerValues = {
   phone?: string | null;
   mobile?: string | null;
   address?: string | null;
+  village?: string | null;
+  district?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
   city?: string | null;
   territory?: string | null;
   gstin?: string | null;
@@ -165,11 +170,18 @@ export default function CustomerForm({
           <Field label="Town/City">
             <input name="city" defaultValue={values?.city || ""} placeholder="Vadodara" className={inputClass} />
           </Field>
+          <Field label="Village / locality"><input name="village" defaultValue={values?.village || ""} placeholder="Village or locality" className={inputClass} /></Field>
+          <Field label="District"><input name="district" defaultValue={values?.district || ""} placeholder="e.g. Vadodara" className={inputClass} /></Field>
+          <Field label="State / province"><input name="state" defaultValue={values?.state || ""} placeholder="e.g. Gujarat" className={inputClass} /></Field>
+          <Field label="PIN / postal code"><input name="postalCode" defaultValue={values?.postalCode || ""} placeholder="e.g. 390001" className={inputClass} /></Field>
+          <Field label="Country"><input name="country" defaultValue={values?.country || ""} placeholder="e.g. India" className={inputClass} /></Field>
           <Field label="Territory">
             <input name="territory" defaultValue={values?.territory || ""} placeholder="e.g. West Zone, Vadodara Urban" className={inputClass} />
           </Field>
         </div>
       </section>
+
+      <p className="text-xs text-ink-400">Complete address, village, district, state and PIN improve automatic map matching. Address lookup uses the configured external geocoding provider.</p>
 
       {/* ---------- Contact Information ---------- */}
       <section>

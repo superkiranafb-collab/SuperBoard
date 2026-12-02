@@ -73,6 +73,11 @@ model Customer {
   phone                 String?
   mobile                String?
   address               String?
+  village               String?
+  district              String?
+  state                 String?
+  postalCode            String?
+  country               String?
   city                  String?
   territory             String?
   gstin                 String?
@@ -587,4 +592,18 @@ model MediaAsset {
   createdBy String
   createdAt DateTime @default(now())
   @@index([scope])
+}
+
+model GeocodeCache {
+  id String @id
+  status String
+  latitude Float?
+  longitude Float?
+  displayName String?
+  precision String?
+  state String?
+  district String?
+  village String?
+  provider String
+  updatedAt DateTime @default(now())
 }

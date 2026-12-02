@@ -245,3 +245,20 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
 - Production build passed; browser verified all six upload forms, seven successful upload/read operations, profile save/reload/change/remove, invalid SVG rejection, unauthenticated redirect, and no visible TajNova branding on dashboard/login. Test avatar restored and all seven verification assets deleted. Preserved 2 customers, 2 products, 3 suppliers, 0 orders.
 - Preview files: /home/user/deliverables/supergate-dashboard.png and supergate-profile-images.png (photo-upload verification screenshot).
 - Existing live app unchanged; map commit 22badf9 and rebrand/image changes await authenticated push. Do not claim deployed.
+
+## Production deployment verified — SuperGate + world sales map
+- Pushed main e7149c6 (includes 22badf9 map update) using transient repository authentication; token was not stored in repository/config.
+- Production https://superboard-cyan.vercel.app/dashboard returned HTTP 200 with SuperGate ERP branding and World Sales Map after deployment propagation.
+- Verified HTTP 200 and image-upload controls on /profile, /customers/new, /suppliers/new, /employees/new, /inventory/new, /settings.
+- Production /api/dashboard/sales-map returned HTTP 200 with 2 real customers. App logo, favicon and apple icon returned HTTP 200.
+- No production verification/demo sales or customer rows were created.
+
+## Detailed street / village / district / state map
+- User chose OpenStreetMap-based street map + auto-location of saved customer addresses, replacing the relief illustration.
+- Leaflet tiled map with drag/pinch, +/− zoom through level 19, wheel-zoom toggle, zoom-aware customer clusters, fit-customers control, customer details and visible OSM attribution. Tile source configurable using MAP_TILE_URL/MAP_TILE_ATTRIBUTION; no offline/prefetch feature.
+- Added nullable Customer village/district/state/postalCode/country fields + GeocodeCache by normalized address hash; additive Prisma db push completed. Existing business records preserved.
+- Village/district/state filters and regional revenue grouping; address/PIN search; coordinates/status exported to CSV. 15-second sales/customer refresh retained.
+- Automatic geocoding supports Geoapify (GEOAPIFY_API_KEY or encrypted admin-saved key) or private HTTPS Nominatim (PRIVATE_NOMINATIM_URL). PUBLIC Nominatim deliberately blocked: https://operations.osmfoundation.org/policies/nominatim/ restricts automated bulk usage and confidential data. Provider configuration added under Settings → Map & automatic address lookup; AES-256-GCM encrypted key uses JWT_SECRET and is never returned to browser.
+- Serial DB-backed lookup lease, immutable address-cache keys, 12s upstream timeout and retry delay for errors; ambiguous matches flagged. Changed addresses receive new cache entries. No provider configured currently, so 2 real customer locations remain explicitly marked city-centre approximate; no precise address results claimed.
+- Browser tested using intercepted/mock map tiles to avoid automated requests to public OSM servers: Leaflet initialization + attribution, zoom 19, fit, selected approximate customer, empty search, state grouping, 2 automatic refreshes, 390px mobile without overflow, 5 new address fields, and missing-provider API 503. No browser errors. Real API returns 2 customers; no test rows or geocoding data created.
+- Production build passed. Provider key is still required before actual automatic street-address placement can operate. OSM tile policy: https://operations.osmfoundation.org/policies/tiles/; standard browser caching and referrer retained.

@@ -1,3 +1,4 @@
+import { geocoderConfig } from "@/lib/address-geocoding";
 import ImageField from "@/components/ImageField";
 import RecordImage from "@/components/RecordImage";
 import { Plus, KeyRound } from "lucide-react";
@@ -17,7 +18,7 @@ import {
 import DeleteButton from "@/components/DeleteButton";
 import DocumentsPanel from "@/components/DocumentsPanel";
 import NeonServicesCard from "@/components/NeonServicesCard";
-import { updateSettings, createUser, deleteUser, changePassword, updateUserImage } from "@/lib/actions";
+import { updateSettings, createUser, deleteUser, changePassword, updateUserImage, updateMapGeocoding } from "@/lib/actions";
 import { canAccess, ROLES } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
     db.setting.findMany(),
     db.user.findMany({ orderBy: { createdAt: "asc" } }),
   ]);
+  const mapConfigured = !!(await geocoderConfig());
   const s = Object.fromEntries(settings.map((x) => [x.key, x.value]));
 
   return (
@@ -169,6 +171,18 @@ export default async function SettingsPage() {
                 <Plus size={15} /> Add
               </button>
             </div>
+          </form>
+        </Card>
+
+        <Card className="p-6 xl:col-span-2">
+          <h2 className="font-bold text-ink-900">Map & automatic address lookup</h2>
+          <p className="text-xs text-ink-500 mt-2">Status: {mapConfigured ? "Provider configured" : "Provider key required"}. The street map works without a geocoding key; shop-level address matching needs a provider.</p>
+          <p className="text-xs text-ink-500 mt-2">Create a Geoapify account at <a className="underline" href="https://myprojects.geoapify.com/" target="_blank" rel="noopener noreferrer">myprojects.geoapify.com</a>, create a project and copy its API key. Saved business addresses are sent to that provider for matching. Check its current plan, privacy terms and limits.</p>
+          <form action={updateMapGeocoding} className="space-y-3 mt-4 max-w-xl">
+            <Field label="Geoapify API key"><input name="geoapify_key" type="password" autoComplete="new-password" placeholder={mapConfigured ? "Leave blank to keep current key" : "Paste provider API key"} className={inputClass}/></Field>
+            <p className="text-[10px] text-ink-400">Stored encrypted on the server; never returned to the dashboard or included in map tile requests. A private Nominatim endpoint can instead be configured by your deployment administrator.</p>
+            <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="remove_geocoder"/>Remove saved provider key</label>
+            <button type="submit" className={btnPrimary}>Save map configuration</button>
           </form>
         </Card>
 
