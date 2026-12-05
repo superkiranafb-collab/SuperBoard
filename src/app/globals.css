@@ -1,3 +1,5 @@
+/* From Uiverse.io by xueyuantan - https://uiverse.io/xueyuantan/rotten-pig-19
+MIT License, Copyright (c) xueyuantan (????) */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -54,3 +56,49 @@ body {
 .sales-map-cluster span { display:flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:50%; background:#16764f; color:white; border:4px solid #a7d6bf; font-weight:800; box-shadow:0 2px 10px #0003; }
 .leaflet-container { font-family:inherit; background:#e8ece3; }
 .leaflet-control-attribution { max-width:100%; }
+
+/* Application buttons and link-based actions. Keep existing control dimensions:
+   fixed 9em sizing would break icon buttons, pagination and full-width actions. */
+body :is(button, .erp-uiverse-button, [role="button"]):not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
+  border-radius: 30em;
+  font-family: inherit;
+  border: none;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  isolation: isolate;
+  box-shadow: 6px 6px 12px #c5c5c5, -6px -6px 12px #ffffff;
+  background-color: #eeeeee;
+  color: #0f172a;
+}
+body :is(button, .erp-uiverse-button, [role="button"])::before {
+  content: '';
+  width: 0;
+  height: 100%;
+  border-radius: 30em;
+  position: absolute;
+  top: 0;
+  left: 0;
+  background-image: linear-gradient(to right, #0fd850 0%, #f9f047 100%);
+  transition: width .5s ease;
+  display: block;
+  z-index: -1;
+  pointer-events: none;
+}
+body :is(button, .erp-uiverse-button, [role="button"]):not(:disabled):not([aria-disabled="true"]):hover::before {
+  width: 100%;
+}
+body :is(button, .erp-uiverse-button, [role="button"]):focus-visible {
+  outline: 2px solid #15803d;
+  outline-offset: 3px;
+}
+body :is(button, .erp-uiverse-button, [role="button"]):is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: .6;
+}
+@media (prefers-reduced-motion: reduce) {
+  body :is(button, .erp-uiverse-button, [role="button"])::before { transition: none; }
+}
+@media print {
+  body :is(button, .erp-uiverse-button, [role="button"]) { box-shadow: none; }
+}

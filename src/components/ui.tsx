@@ -1,3 +1,5 @@
+/* From Uiverse.io by xueyuantan - https://uiverse.io/xueyuantan/rotten-pig-19
+MIT License, Copyright (c) xueyuantan (????) */
 import ImportShortcut from "@/components/ImportShortcut";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
@@ -13,13 +15,13 @@ export const labelClass =
   "block text-[11px] font-bold text-ink-500 mb-1.5 uppercase tracking-wider";
 
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 bg-brand-black hover:bg-ink-800 text-white text-sm font-semibold rounded-xl px-4 py-2.5 transition disabled:opacity-60 shadow-pill";
+  "erp-uiverse-button inline-flex items-center justify-center gap-2 bg-brand-black hover:bg-ink-800 text-white text-sm font-semibold rounded-xl px-4 py-2.5 transition disabled:opacity-60 shadow-pill";
 
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 bg-white hover:bg-canvas border border-line text-ink-800 text-sm font-semibold rounded-xl px-4 py-2.5 transition";
+  "erp-uiverse-button inline-flex items-center justify-center gap-2 bg-white hover:bg-canvas border border-line text-ink-800 text-sm font-semibold rounded-xl px-4 py-2.5 transition";
 
 export const btnDanger =
-  "inline-flex items-center justify-center gap-2 bg-pastel-red hover:bg-[#FAD9D5] text-pastel-red-ink text-sm font-semibold rounded-xl px-3 py-2 transition";
+  "erp-uiverse-button inline-flex items-center justify-center gap-2 bg-pastel-red hover:bg-[#FAD9D5] text-pastel-red-ink text-sm font-semibold rounded-xl px-3 py-2 transition";
 
 export function Field({
   label,
