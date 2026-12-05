@@ -14,7 +14,7 @@ html {
 
 body {
   font-family: var(--font-plus-jakarta);
-  background-color: #f2f7fd;
+  background-color: #ffffff;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
 }
@@ -103,13 +103,12 @@ body :is(button, .erp-uiverse-button, [role="button"]):is(:disabled, [aria-disab
   body :is(button, .erp-uiverse-button, [role="button"]) { box-shadow: none; }
 }
 
-/* Reference dashboard card system: white surfaces, quiet borders, pastel
-   highlights. Do not add filters/transforms that trap fixed-position dialogs. */
+/* Reference dashboard card system: white surfaces and quiet borders. Do not add filters/transforms that trap fixed-position dialogs. */
 :root {
   --erp-reference-radius: 22px;
   --erp-reference-shadow: 0 2px 6px rgba(24, 32, 28, .025), 0 10px 26px -18px rgba(24, 32, 28, .12);
 }
-body { background-color: #f6f6f6; }
+html, body { background-color: #ffffff; }
 body :is(
   .erp-reference-card,
   div.bg-white.rounded-2xl.border,
@@ -125,11 +124,10 @@ body :is(
   box-shadow: var(--erp-reference-shadow);
 }
 body .erp-reference-card.erp-accent-card:not([role="dialog"]):not(.absolute):not(.fixed) {
-  background: radial-gradient(ellipse 65% 145px at 2% 0%, rgba(253,224,216,.8), transparent 100%),
-    radial-gradient(ellipse 60% 150px at 100% 0%, rgba(196,236,215,.85), transparent 100%), #fff;
+  background: #fff;
 }
 body .erp-reference-card.erp-summary-card:not([role="dialog"]):not(.absolute):not(.fixed) {
-  background: radial-gradient(ellipse at 100% 0%, rgba(219,244,231,.55), transparent 65%), #fff;
+  background: #fff;
 }
 body .erp-reference-card:is(.erp-accent-card, .erp-summary-card) {
   border: 1px solid #f1f2f1;
@@ -138,7 +136,7 @@ body .erp-reference-card:is(.erp-accent-card, .erp-summary-card) {
 }
 /* Fine horizontal separators and calm table headers like the reference. */
 .erp-reference-card > .overflow-x-auto { background: transparent; }
-.erp-reference-card thead { background-color: #fcfcfc; }
+.erp-reference-card thead { background-color: #fff; }
 .erp-reference-card tbody tr { border-color: #f2f3f2; }
 .erp-reference-card tbody tr:hover { background-color: #fafcfb; }
 @media (max-width: 640px) {
@@ -151,4 +149,11 @@ body .erp-reference-card:is(.erp-accent-card, .erp-summary-card) {
     border: 1px solid #ddd;
     border-radius: 0;
   }
+}
+
+/* White page frames, drawers, and dialog surfaces; retain semantic status colors,
+   interactive button fills, map tiles, and dimmed dialog backdrops. */
+body :is(main, header, footer, aside, [role="dialog"]) {
+  background-color: #fff;
+  background-image: none;
 }
