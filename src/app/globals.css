@@ -102,3 +102,42 @@ body :is(button, .erp-uiverse-button, [role="button"]):is(:disabled, [aria-disab
 @media print {
   body :is(button, .erp-uiverse-button, [role="button"]) { box-shadow: none; }
 }
+
+/* Site-wide glass cards, adapted from the supplied cyan frosted-card reference.
+   No backdrop-filter/transform: those would trap fixed dialogs inside cards. */
+:root {
+  --erp-glass-border: rgba(255, 255, 255, .94);
+  --erp-glass-shadow: 0 28px 55px -25px rgba(48, 65, 68, .24),
+    0 9px 24px -16px rgba(48, 65, 68, .12),
+    inset 0 2px 1px rgba(255, 255, 255, .96),
+    inset 1px 0 1px rgba(255, 255, 255, .75);
+}
+body { background-color: #f2f2f2; }
+body :is(
+  .erp-glass-card,
+  div.bg-white.rounded-2xl.border,
+  section.bg-white.rounded-2xl.border,
+  form.bg-white.rounded-2xl.border,
+  article.bg-white.rounded-2xl.border,
+  div.bg-surface.rounded-2xl.border,
+  section.bg-surface.rounded-2xl.border
+):not([role="dialog"]):not(.absolute):not(.fixed) {
+  background-color: rgba(239, 243, 243, .8);
+  background-image: linear-gradient(165deg, rgba(255,255,255,.54) 0%, rgba(234,239,239,.65) 44%, rgba(182,237,241,.79) 100%);
+  border: 1px solid var(--erp-glass-border);
+  border-radius: 32px;
+  box-shadow: var(--erp-glass-shadow);
+}
+/* Keep dense content and nested panels legible while leaving the glass visible. */
+.erp-glass-card > :is(table, .overflow-x-auto) { background-color: rgba(255,255,255,.28); }
+@media (max-width: 640px) {
+  body .erp-glass-card { border-radius: 24px; }
+}
+@media print {
+  body :is(.erp-glass-card, div.bg-white.rounded-2xl.border, section.bg-white.rounded-2xl.border, form.bg-white.rounded-2xl.border, article.bg-white.rounded-2xl.border) {
+    background: white !important;
+    box-shadow: none !important;
+    border: 1px solid #ddd;
+    border-radius: 0;
+  }
+}

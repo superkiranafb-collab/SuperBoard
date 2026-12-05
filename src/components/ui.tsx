@@ -146,7 +146,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "bg-surface rounded-2xl border border-line shadow-card",
+        "erp-glass-card bg-surface rounded-2xl border border-line shadow-card",
         className
       )}
     >
