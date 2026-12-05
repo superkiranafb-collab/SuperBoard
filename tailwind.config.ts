@@ -12,9 +12,9 @@ const config: Config = {
         sans: ["var(--font-plus-jakarta)", "Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"],
       },
       colors: {
-        canvas: "#F2F7FD",
+        canvas: "#F6F6F6",
         surface: "#FFFFFF",
-        line: "#E6EDF5",
+        line: "#ECEEED",
         ink: {
           900: "#0B1526",
           800: "#1B2A41",

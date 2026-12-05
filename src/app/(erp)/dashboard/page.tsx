@@ -301,7 +301,7 @@ export default async function DashboardPage({
 
       {/* --------------------- Chart + performance row ----------------------- */}
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 mb-5">
-        <Card className="xl:col-span-3 pb-5">
+        <Card className="erp-accent-card xl:col-span-3 pb-5">
           <CardHeader
             icon={BarChart3}
             title="Total Sales Overview"
@@ -451,7 +451,7 @@ export default async function DashboardPage({
           </ul>
         </Card>
 
-        <Card className="xl:col-span-2 p-5">
+        <Card className="erp-accent-card xl:col-span-2 p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <span className="w-9 h-9 rounded-xl bg-canvas flex items-center justify-center text-ink-500">

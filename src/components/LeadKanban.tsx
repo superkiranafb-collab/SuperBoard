@@ -100,7 +100,7 @@ export default function LeadKanban({
                 key={lead.id}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/lead-id", lead.id)}
-                className="bg-white rounded-xl border border-line shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-ink-300 transition"
+                className="erp-reference-card bg-white rounded-xl border border-line shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-ink-300 transition"
               >
                 <div className="flex items-start gap-1.5">
                   <GripVertical size={14} className="text-ink-300 mt-0.5 shrink-0" />

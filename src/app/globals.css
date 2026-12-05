@@ -103,61 +103,52 @@ body :is(button, .erp-uiverse-button, [role="button"]):is(:disabled, [aria-disab
   body :is(button, .erp-uiverse-button, [role="button"]) { box-shadow: none; }
 }
 
-/* Site-wide soft wallet cards, adapted from the latest supplied reference.
-   Background-only styling keeps fixed dialogs and table scrolling intact. */
+/* Reference dashboard card system: white surfaces, quiet borders, pastel
+   highlights. Do not add filters/transforms that trap fixed-position dialogs. */
 :root {
-  --erp-card-shadow: 14px 22px 38px -20px rgba(44, 47, 53, .32),
-    -8px -8px 22px rgba(255,255,255,.85),
-    inset 0 2px 2px #fff, inset -1px -2px 3px rgba(218,218,218,.38);
+  --erp-reference-radius: 22px;
+  --erp-reference-shadow: 0 2px 6px rgba(24, 32, 28, .025), 0 10px 26px -18px rgba(24, 32, 28, .12);
 }
-body { background-color: #efefef; }
+body { background-color: #f6f6f6; }
 body :is(
-  .erp-soft-card,
+  .erp-reference-card,
   div.bg-white.rounded-2xl.border,
   section.bg-white.rounded-2xl.border,
   form.bg-white.rounded-2xl.border,
   article.bg-white.rounded-2xl.border,
   div.bg-surface.rounded-2xl.border,
   section.bg-surface.rounded-2xl.border
-):not(.erp-balance-card):not([role="dialog"]):not(.absolute):not(.fixed) {
-  background: linear-gradient(145deg, #fdfdfd 0%, #f4f4f4 55%, #ededed 100%);
-  border: 1px solid rgba(255,255,255,.95);
-  border-radius: 36px;
-  box-shadow: var(--erp-card-shadow);
+):not(.erp-accent-card):not(.erp-summary-card):not([role="dialog"]):not(.absolute):not(.fixed) {
+  background: #fff;
+  border: 1px solid #f1f2f1;
+  border-radius: var(--erp-reference-radius);
+  box-shadow: var(--erp-reference-shadow);
 }
-/* Balance-style summary highlights retain real module metrics, not sample data. */
-body .erp-soft-card.erp-balance-card:not([role="dialog"]):not(.absolute):not(.fixed) {
-  background: radial-gradient(ellipse at 30% 0%, rgba(235,246,255,.8), transparent 65%),
-    linear-gradient(125deg, #78adf7 0%, #4587ef 65%, #3479eb 100%);
-  border: 7px solid #fafafa;
-  border-radius: 36px;
-  color: #fff;
-  box-shadow: var(--erp-card-shadow);
+body .erp-reference-card.erp-accent-card:not([role="dialog"]):not(.absolute):not(.fixed) {
+  background: radial-gradient(ellipse 65% 145px at 2% 0%, rgba(253,224,216,.8), transparent 100%),
+    radial-gradient(ellipse 60% 150px at 100% 0%, rgba(196,236,215,.85), transparent 100%), #fff;
 }
-.erp-balance-card > p { color: #fff; }
-.erp-balance-card > p > span { color: #edf5ff; }
-.erp-balance-card > div > div:first-child {
-  background-color: rgba(255,255,255,.82);
-  border: 1px solid rgba(255,255,255,.7);
-  border-radius: 50%;
+body .erp-reference-card.erp-summary-card:not([role="dialog"]):not(.absolute):not(.fixed) {
+  background: radial-gradient(ellipse at 100% 0%, rgba(219,244,231,.55), transparent 65%), #fff;
 }
-/* Inset transaction/table surfaces inside the raised shell. */
-.erp-soft-card > .overflow-x-auto {
-  background: rgba(255,255,255,.55);
-  box-shadow: inset 0 2px 8px rgba(80,85,95,.035);
+body .erp-reference-card:is(.erp-accent-card, .erp-summary-card) {
+  border: 1px solid #f1f2f1;
+  border-radius: var(--erp-reference-radius);
+  box-shadow: var(--erp-reference-shadow);
 }
-.erp-soft-card > .overflow-x-auto :is(thead, tbody) { background-color: transparent; }
+/* Fine horizontal separators and calm table headers like the reference. */
+.erp-reference-card > .overflow-x-auto { background: transparent; }
+.erp-reference-card thead { background-color: #fcfcfc; }
+.erp-reference-card tbody tr { border-color: #f2f3f2; }
+.erp-reference-card tbody tr:hover { background-color: #fafcfb; }
 @media (max-width: 640px) {
-  body .erp-soft-card { border-radius: 26px; }
-  body .erp-soft-card.erp-balance-card:not([role="dialog"]):not(.absolute):not(.fixed) { border-radius: 28px; border-width: 5px; }
+  :root { --erp-reference-radius: 18px; }
 }
 @media print {
-  body :is(.erp-soft-card, div.bg-white.rounded-2xl.border, section.bg-white.rounded-2xl.border, form.bg-white.rounded-2xl.border, article.bg-white.rounded-2xl.border) {
+  body :is(.erp-reference-card, div.bg-white.rounded-2xl.border, section.bg-white.rounded-2xl.border, form.bg-white.rounded-2xl.border, article.bg-white.rounded-2xl.border) {
     background: white !important;
     box-shadow: none !important;
     border: 1px solid #ddd;
     border-radius: 0;
-    color: #0f172a;
   }
-  .erp-balance-card > p, .erp-balance-card > p > span { color: #0f172a !important; }
 }

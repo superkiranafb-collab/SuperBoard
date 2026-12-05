@@ -146,7 +146,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "erp-soft-card bg-surface rounded-2xl border border-line shadow-card",
+        "erp-reference-card bg-surface rounded-2xl border border-line shadow-card",
         className
       )}
     >
@@ -210,7 +210,7 @@ export function StatCard({
     red: "red",
   };
   return (
-    <Card className="erp-balance-card p-5">
+    <Card className="erp-summary-card p-5">
       <div className="flex items-start justify-between gap-3">
         {Icon && <IconChip icon={Icon} tone={tones[tone] ?? "green"} />}
         {delta && <DeltaPill value={delta.value} trend={delta.trend} />}

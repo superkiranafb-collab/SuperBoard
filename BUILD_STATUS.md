@@ -287,3 +287,9 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
 - Production build and TypeScript passed. Read-only Playwright validation passed on all 18 module routes, Excel automatic mapping, Escape close, mobile 390px width, and zero browser errors. No production test writes.
 - Screenshots: /home/user/deliverables/module-import-desktop.png and module-import-mobile.png.
 - Deployment remains blocked by the previously rejected GitHub credential; no new push attempted.
+
+## Latest reference card design
+- Supersedes cyan glass and blue wallet experiments with the supplied Teknova-style reference: white 22px cards, extremely light borders/shadows, peach/mint top highlights on overview/product panels, white summary tiles, neutral canvas.
+- Shared Card/StatCard and standalone rounded-panel styles cover module surfaces. Existing Uiverse button animation remains as previously requested; no business logic/data changed.
+- Production build passed; read-only browser checks passed on dashboard and all 18 module routes plus Imports, mobile390px and dialog close, zero page errors. Empty pipeline has no lead cards; rendered lead cards explicitly use reference class.
+- Screenshot /home/user/deliverables/reference-cards-dashboard.png. Deployment still blocked by rejected credential; do not retry it.
