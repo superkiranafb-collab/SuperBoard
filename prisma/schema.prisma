@@ -640,3 +640,33 @@ model ImportEntry {
   updatedAt DateTime @updatedAt
   @@unique([batchId,line])
 }
+
+// Golden Grain bridge: no financial side effects during reconciliation.
+model LedgerMapping {
+  id String @id @default(cuid())
+  kind String
+  externalKey String
+  targetId String
+  config Json
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt
+  @@unique([kind, externalKey])
+}
+model LedgerEvent {
+  id String @id @default(cuid())
+  externalId String @unique
+  ownerId String
+  revision Int
+  digest String
+  payload Json
+  historical Boolean @default(false)
+  state String @default("review")
+  issues Json
+  candidateIds Json
+  linkedOrderId String? @unique
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([ownerId, state])
+}

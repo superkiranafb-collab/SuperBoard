@@ -23,7 +23,7 @@ export async function middleware(req: NextRequest) {
   const isLogin = pathname === "/login";
   const isApiAuth = pathname.startsWith("/api/auth");
 
-  if (isApiAuth) return NextResponse.next();
+  if (isApiAuth || pathname.startsWith("/api/integrations/ledger/")) return NextResponse.next();
 
   if (token) {
     try {
