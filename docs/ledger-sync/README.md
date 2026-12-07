@@ -1,73 +1,81 @@
-# Golden Grain integration — review-only foundation
+# Golden Grain / SuperBoard integration — staging release
 
-## Status / activation gate
-Not live. This version has NO order, invoice, payment or stock posting endpoint.
-It is NOT full two-way sync. Confirmed financial posting/crash recovery, mobile
-GST-selection UI, assigned-customer/product selectors, reverse master adoption,
-and grouped history remain to be implemented before production activation.
-No production schema/data was changed. Do not merge/promote as a live connector.
+## Current capability (NOT LIVE)
+- Supabase bearer+fresh approval verification and active Employee mapping.
+- Assigned-customer and mapped-SKU catalog; mobile selection refreshes30seconds.
+- Durable transactional outbox; retries identical revisions; stale jobs may be
+  acknowledged; posting failures remain queued while later jobs may proceed.
+- New single-line sales can create a confirmed order, line, invoice, collection,
+  and stock deduction in ONE atomic PostgreSQL statement. No interactive Prisma
+  transaction. Failure rolls everything back. Feature gates default OFF.
+- GST inclusive/exclusive/exempt/non-GST input; SKU-approved rate validation.
+  Source amount/rate remain GROSS; original input mode is stored. Exclusive entry
+  is normalized to inclusive for API posting and inputTaxMode retained in payload.
+- SuperBoard wins post-link mobile changes; rejected mobile payload is audited in
+  LedgerConflict. The original financial records are not silently overwritten.
+- Read-only canonical SuperBoard sales/collections view in mobile Ledger, updated
+  every30seconds while open. It is separate from mobile-only ledger aggregates.
+- Complete historical invoice groups may link to existing orders after customer,
+  salesperson, date, SKU/quantity totals and collections match. One atomic claim
+  prevents two groups claiming the same order. No new stock/payment impact.
 
-## Staging setup
-1. Create isolated copies of both databases. On SuperBoard staging apply
-   `superboard-setup.sql` or use Prisma db push with BOTH URL variables overridden.
-2. On Golden Grain staging apply migrations0000–0002 if absent, then0003.
-   The existing administrator account must precede migration0002.
-3. SuperBoard runtime configuration (values must not be committed):
-   LEDGER_BRIDGE_INTAKE_ENABLED=false (default; true in staging only),
-   LEDGER_SUPABASE_URL (fixed HTTPS Supabase API URL),
-   LEDGER_SUPABASE_PUBLISHABLE_KEY (public key, never service-role),
-   LEDGER_ALLOWED_ORIGIN (exact HTTPS mobile staging origin).
-4. Visit `/integrations/ledger` as fresh active SuperBoard Admin. Map Supabase
-   UUIDs to active Employees; item+unit to SKU and explicit conversion factor;
-   party names to Customers/Suppliers. Assign Customers to mapped Employees.
-   Mapping UI computes normalized JSON-array keys; identity uses raw UUID.
-5. Mobile build configuration: VITE_SUPERBOARD_BRIDGE_ENABLED=false (default;
-   true in staging only), VITE_SUPERBOARD_URL (HTTPS SuperBoard staging origin).
-6. Approved mapped salespeople sign in to drain their own durable outbox. Events
-   land in review, not in the financial ledger. Receiving is not posting.
-7. Review original invoices, collections, opening stock and tax treatment. No tax
-   assumptions are made for old entries. Exclude with a reason or link an existing
-   one-line order matching customer, salesperson, date, SKU, converted quantity,
-   total and collected amount. Unique linkedOrderId prevents double linking.
-   Multi-line/grouped history requires subsequent implementation.
-8. Keep production flags OFF until the remaining work passes end-to-end tests.
+## Important remaining gaps — not full two-way editing
+- Purchases, returns, amendments, payment additions after initial posting and
+  historical records without matching SuperBoard orders still need controlled
+  workflows. They do NOT automatically post in this version.
+- Mobile ledger totals are not replaced by the canonical SuperBoard view; source
+  party/stock calculations and all ERP modules are not fully bidirectionally mirrored.
+- No always-on server webhook/scheduler is configured: delivery runs while the
+  mapped user's app is open/online. Inactive/departed users' historical jobs need
+  a separate administrator migration workflow.
+- Mobile post-link edits are audited and lose to SuperBoard; they are not an
+  approved amendment workflow. Server data is visible separately, not written
+  destructively into the original mobile ledger.
+Do not call this full two-way sync or enable it in production as such.
 
-## Authentication / endpoints
-Paths prefix `/api/integrations/ledger/`:
-- GET catalog/status; POST events: verify Supabase bearer via /auth/v1/user, fresh
-  approval query, active Employee mapping. Own creator only. Catalog only assigned
-  active customers and active products, no product costs. Requests max64KB.
-- GET/POST mappings; GET review; POST reconcile: fresh active SuperBoard Admin
-  session, same-origin writes. Mobile bearer never grants administrator access.
-- OPTIONS exact-origin CORS; no shared secret in browser; no wildcard credentials.
-- Intake defaults503. Version+digest repeats replay idempotently; changed content
-  at the same version or older versions409. Linked/excluded records need audited
-  amendment; they cannot be silently overwritten.
+## Database / staging setup — live systems unchanged
+1. Create staging copies of BOTH databases. Do not run reset commands on live.
+2. SuperBoard staging: apply `superboard-setup.sql` once on a clean database copy
+   without the integration tables; or Prisma db push with BOTH DB URLs overridden.
+3. Golden Grain staging: migrations0000–0002 must already be present, then apply
+   `drizzle/migrations/0003_superboard_bridge.sql`. The existing owner must precede
+   migration0002. Migration0003 captures old entries as historical and tightens RLS.
+4. SuperBoard runtime settings (do not commit actual values):
+   LEDGER_BRIDGE_INTAKE_ENABLED=false (true on staging only)
+   LEDGER_FINANCIAL_POSTING_ENABLED=false (true on staging only after mapping)
+   LEDGER_CUTOVER_DATE=YYYY-MM-DD (reviewed go-live date; older rows never autopost)
+   LEDGER_SUPABASE_URL=fixed HTTPS Supabase API URL
+   LEDGER_SUPABASE_PUBLISHABLE_KEY=public key (NEVER service role)
+   LEDGER_ALLOWED_ORIGIN=exact mobile staging origin
+5. Mobile BUILD settings:
+   VITE_SUPERBOARD_BRIDGE_ENABLED=false (true in staging only)
+   VITE_SUPERBOARD_URL=HTTPS SuperBoard staging origin
+6. As SuperBoard Admin visit `/integrations/ledger`. Map UUID→Employee;
+   item+unit→SKU with explicit unitFactor; party→Customer/Supplier. Customer must
+   be assigned to Employee. Review SKU HSN/GST and unit conversion before posting.
+   Fractional quantities must map to whole stock units, never be rounded.
+7. Use known staging users to test inclusive/exclusive sales, unpaid/full/partial
+   collection, retry, stock shortage, reassignment, grouped history and conflicts.
+8. Do NOT enable production until the remaining gaps above are resolved and
+   original historical invoices/opening stock/collections have been reconciled.
 
-## Source durability / restrictions
-Migration0003 adds fields and transactional BEFORE-trigger outbox capture for
-INSERT/UPDATE/DELETE; old rows are backfilled historical=true. No HTTP/database
-network hook runs inside the transaction. Entry creator/ID become immutable.
-Approved staff read own entries only, administrator reads all. Outbox SELECT and
-ack RPC require approved owner. Each staff member must sign in to send their jobs;
-inactive/departed users need a future administrator migration workflow.
-Failed HTTP leaves jobs pending. Lost acknowledgement resends identical revision
-and payload. Deleted/reviewed finance records never post a blind reversal.
-
-## Tax / quantities
-Supported API modes inclusive/exclusive/exempt/non_gst/unknown; explicit rate.
-This is arithmetic, not an authoritative GST classification engine. HSN,
-packaging, effective date and place of supply must be reviewed before posting.
-No blanket food GST rate and no retroactive GST recalculation. Whole SuperBoard
-stock-unit conversion is required; fractional quantities are never rounded.
+## API contract
+Prefix `/api/integrations/ledger/`:
+- GET catalog/status/documents, POST events: approved mapped Supabase bearer only.
+  Documents are cursor-paginated100 rows, restricted to currently assigned active
+  customers and the mapped salesperson. No product costs are exposed.
+- GET/POST mappings, GET review, POST reconcile/group-history: fresh active
+  SuperBoard Admin only, same-origin writes. Each payload max64KB.
+- Events: own creator; strict dates/types; immutable revision+digest; repeat is
+  idempotent; older revisions409. Historical flag is sticky across revisions.
+- Unknown tax/mapping, pre-cutover dates, stock shortage and unsupported operations
+  remain review-only. No false success implies financial posting.
+- OPTIONS exact-origin CORS, no wildcard credentials/shared browser secret.
 
 ## Validation
-- Both TypeScript checks and production builds passed. Initial concurrent
-  SuperBoard build exhausted resources; serial retry with DB stopped passed.
-- Isolated port5440 tests: revision races, retries, assignment/approval rejection,
-  flag-off rejection, arithmetic, no financial/stock writes.
-- In-memory Postgres: all migrations, own-row RLS, approval guard, immutable owner,
-  create/update/delete capture, acknowledgement ownership.
-- HTTP/browser:503 disabled,401 unauthenticated,403 Staff,200 Admin,403 foreign
-  origin, reconciliation UI desktop/mobile, zero JS errors.
-- Golden Grain17tests passed (including3delivery retry tests).
+Both TypeScript checks; mobile19tests including rendered tax/customer form;
+Postgres posting tests (concurrent replay, one collection/stock deduction,
+GST split, insufficient stock no-op, injected invoice failure full rollback,
+SuperBoard-wins conflict audit); grouped-history match and zero stock effects;
+in-memory RLS/trigger/outbox tests; initial API/UI permission checks.
+Production builds must pass on final source before merging.

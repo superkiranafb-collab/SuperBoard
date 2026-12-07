@@ -309,3 +309,15 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
 - First simultaneous Next build SIGKILL; serial retry succeeded. HTTP initial
   alert-count assertion hit empty route announcer; alert text assertion passed.
 - See docs/ledger-sync/README.md for exact remaining activation gates.
+
+## Posting extension (still staged; not full two-way sync)
+- Added feature-gated atomic single-line confirmed sales/invoices/initial payment/
+  stock posting; PostgreSQL one-statement writes, no interactive transaction.
+- Isolated tests: concurrent replay exactly once, GST split, shortage no-op,
+  injected invoice failure rolls everything back, SuperBoard-wins conflict audit.
+- Added grouped history linking with unique claim, group SKU/collection matching,
+  and sticky historical flags. Group test linked2rows with zero stock effect.
+- Mobile adds GST input modes with gross-ledger normalization, mapped selectors,
+  retry continuation and read-only canonical server sales view.
+- Remaining: purchase/amendment/ongoing payment workflows, unmapped old documents,
+  canonical aggregate replacement, always-on server delivery; production disabled.

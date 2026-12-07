@@ -8,7 +8,7 @@ async function main(){
 assert(process.env.DATABASE_URL?.includes('127.0.0.1:5440'),'ISOLATED DB ONLY');
 const suffix=randomUUID(),uid=randomUUID(),other=randomUUID();
 const employee=await db.employee.create({data:{name:'ISOLATED BRIDGE '+suffix,department:'Sales',role:'Salesperson',salary:0}});
-const product=await db.product.create({data:{sku:'BRIDGE-'+suffix,name:'Test item',stock:100,costPrice:10,salePrice:20,unit:'g'}});
+const product=await db.product.create({data:{sku:'BRIDGE-'+suffix,name:'Test item '+suffix,stock:100,costPrice:10,salePrice:20,unit:'g'}});
 const customer=await db.customer.create({data:{name:'Test party '+suffix,assignedSalesmanId:employee.id}});
 await db.ledgerMapping.create({data:{kind:'identity',externalKey:uid,targetId:employee.id,config:{}}});
 await db.ledgerMapping.create({data:{kind:'product',externalKey:externalKey(product.name,'kg'),targetId:product.id,config:{unitFactor:1000}}});

@@ -1,0 +1,23 @@
+import {Prisma} from '@prisma/client';
+import {db} from '@/lib/db';
+import {BridgeError} from './auth';
+import {eventSchema} from './validation';
+import {inspect} from './service';
+/** Link a complete mobile invoice group to ONE existing financial document.
+ * Never deduct stock or record collections again for linked historical rows. */
+export async function linkHistory(ids:string[],orderId:string,adminId:string,reason:string){
+ if(!ids.length||ids.length>100||new Set(ids).size!==ids.length)throw new BridgeError('Choose 1–100 distinct review rows');
+ const rows=await db.ledgerEvent.findMany({where:{id:{in:ids},state:'review',linkedOrderId:null}});if(rows.length!==ids.length)throw new BridgeError('Rows changed; refresh',409);
+ const inputs=rows.map(r=>eventSchema.parse(r.payload)),first=inputs[0].entry,owner=rows[0].ownerId;
+ if(inputs.some((i,n)=>i.operation!=='upsert'||i.entry.type!=='S'||rows[n].ownerId!==owner||i.entry.party!==first.party||i.entry.entry_date!==first.entry_date||i.entry.invoice!==first.invoice))throw new BridgeError('Group must be one customer, creator, date and invoice');
+ if(ids.length>1&&!first.invoice.trim())throw new BridgeError('Multi-line history needs an explicit invoice number');
+ if(first.invoice){const siblings=await db.ledgerEvent.findMany({where:{ownerId:owner,state:'review',AND:[{payload:{path:['entry','invoice'],equals:first.invoice}},{payload:{path:['entry','entry_date'],equals:first.entry_date}}]},select:{id:true}});if(siblings.some(s=>!ids.includes(s.id)))throw new BridgeError('Select every reviewed row of this invoice');}
+ const identity=await db.ledgerMapping.findUnique({where:{kind_externalKey:{kind:'identity',externalKey:owner}}});if(!identity?.active)throw new BridgeError('Identity mapping required');
+ const reviews=await Promise.all(inputs.map(i=>inspect(i,identity.targetId)));for(const r of reviews){const blocking=r.issues.filter(s=>!s.startsWith('Historical review:')&&!s.startsWith('Possible existing order:'));if(blocking.length||!r.totals)throw new BridgeError(blocking.join(' ')||'Tax review required');}
+ const order=await db.order.findUnique({where:{id:orderId},include:{items:true,invoice:true}});const total=reviews.reduce((s,r)=>s+r.totals!.total,0),paid=inputs.reduce((s,i,n)=>s+(i.entry.paid??reviews[n].totals!.total),0);
+ const subtotal=reviews.reduce((s,r)=>s+r.totals!.subtotal,0),tax=reviews.reduce((s,r)=>s+r.totals!.tax,0);
+ if(!order||order.status==='Cancelled'||order.customerId!==reviews[0].partyId||order.salesmanId!==identity.targetId||order.date.toISOString().slice(0,10)!==first.entry_date||Math.abs(order.total-total)>.01||Math.abs(order.subtotal-order.discount-subtotal)>.01||Math.abs(order.tax-tax)>.01||!order.invoice||Math.abs(order.invoice.paidAmount-paid)>.01)throw new BridgeError('Order/customer/salesperson/date/totals/collections mismatch');
+ const expected=new Map<string,number>();for(const r of reviews)expected.set(r.productId!, (expected.get(r.productId!)??0)+r.quantity);const actual=new Map<string,number>();for(const line of order.items)actual.set(line.productId,(actual.get(line.productId)??0)+line.qty);if(expected.size!==actual.size||[...expected].some(([id,q])=>actual.get(id)!==q))throw new BridgeError('Invoice group SKU quantities do not match');
+ const changed=await db.$queryRaw<{id:string}[]>(Prisma.sql`WITH locked_order AS MATERIALIZED(SELECT o.id FROM "Order" o JOIN "Invoice" inv ON inv."orderId"=o.id WHERE o.id=${order.id} AND o."updatedAt"=${order.updatedAt} AND inv."paidAmount"=${paid} AND inv."updatedAt"=${order.invoice.updatedAt} FOR UPDATE OF o,inv), locked_events AS MATERIALIZED(SELECT id FROM "LedgerEvent" WHERE (${Prisma.join(rows.map(r=>Prisma.sql`(id=${r.id} AND revision=${r.revision} AND digest=${r.digest})`),' OR ')}) AND state='review' AND "linkedOrderId" IS NULL AND EXISTS(SELECT 1 FROM locked_order) FOR UPDATE), claim AS(INSERT INTO "LedgerHistoryClaim"("orderId","eventIds","reviewedBy",reason) SELECT ${order.id},${JSON.stringify(ids)}::jsonb,${adminId},${reason} WHERE (SELECT COUNT(*) FROM locked_events)=${rows.length} AND NOT EXISTS(SELECT 1 FROM "LedgerEvent" WHERE "linkedOrderId"=${order.id}) ON CONFLICT DO NOTHING RETURNING "orderId"), changed AS(UPDATE "LedgerEvent" SET state='linked',"linkedOrderId"=${order.id},"reviewedBy"=${adminId},"reviewedAt"=NOW(),"updatedAt"=NOW(),issues=${JSON.stringify([reason])}::jsonb WHERE id IN(SELECT id FROM locked_events) AND (SELECT COUNT(*) FROM locked_events)=${rows.length} AND EXISTS(SELECT 1 FROM claim) RETURNING id) SELECT id FROM changed`);
+ if(changed.length!==rows.length)throw new BridgeError('Review/order changed or already linked; nothing linked',409);return {linked:changed.length,orderId:order.id,financialWrites:0};
+}
