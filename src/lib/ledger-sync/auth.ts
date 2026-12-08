@@ -12,6 +12,6 @@ export async function mobileAccess(req:Request){
  const profile=await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=approved`,opts);if(!profile.ok)throw new BridgeError("Approval lookup failed",403);const profiles=await profile.json();if(profiles[0]?.approved!==true)throw new BridgeError("Account is not approved",403);
  const identity=await db.ledgerMapping.findUnique({where:{kind_externalKey:{kind:"identity",externalKey:user.id}}});if(!identity?.active)throw new BridgeError("Salesperson is not mapped",403);
  const employee=await db.employee.findUnique({where:{id:identity.targetId}});if(!employee?.active||employee.status!=="Active")throw new BridgeError("Salesperson is inactive",403);
- return {externalUserId:user.id,employee};
+ return {externalUserId:user.id,employee,canPurchase:(identity.config as {canPurchase?:boolean})?.canPurchase===true};
 }
 export function cors(req:Request):Record<string,string>{const origin=req.headers.get("origin"),allowed=process.env.LEDGER_ALLOWED_ORIGIN||"https://golden-grain-ledger.lovable.app";return origin===allowed?{"Access-Control-Allow-Origin":allowed,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"private, no-store","Vary":"Origin"}:{"Cache-Control":"private, no-store","Vary":"Origin"};}

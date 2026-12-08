@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { BridgeError } from './auth';
@@ -18,6 +18,7 @@ export async function postSale(eventId:string){
  if(total<=0||paid<0||paid>total||!Number.isFinite(paid))throw new BridgeError('Invalid collected amount',409);
  if(paid>0&&['Credit','Unknown'].includes(e.paymentMethod))throw new BridgeError('Choose actual payment method',409);
  const orderId=randomUUID(),lineId=randomUUID(),invoiceId=randomUUID(),paymentId=randomUUID(),number='GG-'+event.externalId;
+ const claimKey=e.invoice.trim()?createHash('sha256').update(JSON.stringify(['sale',review.partyId,e.invoice.trim().toLowerCase()])).digest('hex'):'sale-event:'+event.externalId;
  const date=new Date(e.entry_date),due=new Date(+date+15*86400000),status=paid>=total?'Paid':paid>0?'Partial':'Unpaid';
  const results=await db.$queryRaw<{orderId:string}[]>(Prisma.sql`
  WITH locked AS MATERIALIZED (
@@ -33,8 +34,10 @@ export async function postSale(eventId:string){
  AND c.active=true AND c."assignedSalesmanId"=emp.id AND emp.active=true AND emp.status='Active'
  AND pm.config=${JSON.stringify({unitFactor:review.quantity/e.qty})}::jsonb
  FOR UPDATE OF ev,p,c,emp,im,pm,cm
+ ), claim AS (
+ INSERT INTO "LedgerDocumentClaim"(key,"eventId","documentId","createdAt") SELECT ${claimKey},${event.id},${orderId},NOW() FROM locked ON CONFLICT DO NOTHING RETURNING key
  ), stock AS (
- UPDATE "Product" p SET stock=stock-${review.quantity},"updatedAt"=NOW() FROM locked l WHERE p.id=l.pid RETURNING p.id
+ UPDATE "Product" p SET stock=stock-${review.quantity},"updatedAt"=NOW() FROM locked l WHERE p.id=l.pid AND EXISTS(SELECT 1 FROM claim) RETURNING p.id
  ), ord AS (
  INSERT INTO "Order"(id,number,"customerId","salesmanId",date,status,"paymentStatus","paymentMethod",subtotal,discount,tax,total,notes,"createdAt","updatedAt")
  SELECT ${orderId},${number},${review.partyId},${identity.targetId},${date},'Confirmed',${status},${e.paymentMethod},${subtotal},0,${tax},${total},${'Golden Grain '+event.externalId},NOW(),NOW() FROM stock RETURNING id

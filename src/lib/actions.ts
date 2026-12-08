@@ -3,6 +3,7 @@
 import { createHash, createCipheriv, randomBytes } from "node:crypto";
 import { imageFromForm } from "@/lib/media";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { getSession, COOKIE_NAME } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -566,6 +567,7 @@ export async function updateOrderStatus(formData: FormData) {
     include: { items: true },
   });
   if (!order) return;
+  if(await db.ledgerEvent.findFirst({where:{linkedOrderId:id}}))throw new Error("Use the audited integration workflow for linked sales; financial records cannot be silently cancelled or deleted.");
 
   if (status === "Cancelled" && order.status !== "Cancelled") {
     // Sequential (see createOrder note about PGlite transactions).
@@ -593,6 +595,7 @@ export async function deleteOrder(formData: FormData) {
     include: { items: true },
   });
   if (!order) return;
+  if(await db.ledgerEvent.findFirst({where:{linkedOrderId:id}}))throw new Error("Use the audited integration workflow for linked sales; financial records cannot be silently cancelled or deleted.");
   // Sequential (see createOrder note about PGlite transactions).
   if (order.status !== "Cancelled") {
     for (const it of order.items) {
@@ -738,35 +741,24 @@ export async function createPurchase(formData: FormData) {
 
 export async function updatePurchaseStatus(formData: FormData) {
   await guard("purchases");
-  const id = str(formData, "id");
-  const status = str(formData, "status");
-  const po = await db.purchaseOrder.findUnique({
-    where: { id },
-    include: { items: true },
-  });
-  if (!po) return;
-
-  if (status === "Received" && po.status !== "Received") {
-    // Sequential (see createOrder note about PGlite transactions).
-    for (const it of po.items) {
-      await db.product.update({
-        where: { id: it.productId },
-        data: { stock: { increment: it.qty } },
-      });
-    }
-    await db.purchaseOrder.update({ where: { id }, data: { status } });
-  } else {
-    await db.purchaseOrder.update({ where: { id }, data: { status } });
-  }
-  revalidatePath("/purchases");
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
+  const id=str(formData,"id"),status=str(formData,"status");
+  if(!["Received","Cancelled"].includes(status))throw new Error("Invalid purchase transition");
+  // Claim Ordered -> Received once, then increase all SKU quantities atomically.
+  if(status==="Received")await db.$executeRaw(Prisma.sql`
+    WITH receipt AS(UPDATE "PurchaseOrder" SET status='Received',"updatedAt"=NOW() WHERE id=${id} AND status='Ordered' RETURNING id),
+    quantities AS(SELECT "productId",sum(qty)::integer AS qty FROM "PurchaseItem" WHERE "purchaseId" IN(SELECT id FROM receipt) GROUP BY "productId")
+    UPDATE "Product" p SET stock=stock+q.qty,"updatedAt"=NOW() FROM quantities q WHERE p.id=q."productId"`);
+  else await db.purchaseOrder.updateMany({where:{id,status:"Ordered",paidAmount:0},data:{status:"Cancelled"}});
+  revalidatePath("/purchases");revalidatePath("/inventory");revalidatePath("/dashboard");
 }
 
 export async function deletePurchase(formData: FormData) {
   await guard("purchases");
-  const id = str(formData, "id");
-  await db.purchaseOrder.delete({ where: { id } });
+  const id=str(formData,"id");
+  // Financial or received documents are audit records, not deletable drafts.
+  await db.$executeRaw(Prisma.sql`DELETE FROM "PurchaseOrder" p WHERE p.id=${id} AND p.status IN('Ordered','Cancelled') AND p."paidAmount"=0
+    AND NOT EXISTS(SELECT 1 FROM "PurchasePayment" WHERE "purchaseId"=p.id)
+    AND NOT EXISTS(SELECT 1 FROM "LedgerEvent" WHERE "linkedPurchaseId"=p.id)`);
   revalidatePath("/purchases");
 }
 

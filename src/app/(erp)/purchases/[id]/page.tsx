@@ -33,6 +33,7 @@ export default async function PurchaseDetailPage({
     where: { id },
     include: {
       supplier: true,
+      payments: {orderBy:{date:"desc"}},
       items: { include: { product: { select: { name: true, sku: true, unit: true } } } },
     },
   });
@@ -194,7 +195,9 @@ export default async function PurchaseDetailPage({
                 </button>
               </form>
             )}
-            <DeleteButton action={deletePurchase} id={po.id} label="Delete this purchase bill" />
+            <p className="text-sm">Paid {formatCurrency(po.paidAmount)} · Outstanding {formatCurrency(Math.max(0,po.total-po.paidAmount))}</p>
+            {po.payments.map(p=><p key={p.id} className="text-xs">{formatDate(p.date)} · {p.method} · {formatCurrency(p.amount)} · {p.number}</p>)}
+            {po.status!=="Received"&&po.paidAmount===0&&<DeleteButton action={deletePurchase} id={po.id} label="Delete this purchase bill" />}
           </Card>
         </div>
       </div>

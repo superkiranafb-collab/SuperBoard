@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {db} from '../../src/lib/db';import {eventSchema,externalKey} from '../../src/lib/ledger-sync/validation';import {receive} from '../../src/lib/ledger-sync/service';import {postInvoiceGroup} from '../../src/lib/ledger-sync/groups';
+async function main(){assert(process.env.DATABASE_URL?.includes('127.0.0.1:5440'));process.env.LEDGER_FINANCIAL_POSTING_ENABLED='true';process.env.LEDGER_CUTOVER_DATE='2026-01-01';
+ for(const purchase of [false,true]){
+ const owner=randomUUID(),emp=await db.employee.create({data:{name:'ISOLATED group',department:'Sales',role:'Staff',salary:0}}),p=await db.product.create({data:{name:'ISOLATED '+randomUUID(),sku:randomUUID(),stock:20,costPrice:10,salePrice:105,gstRate:5}});
+ const party=purchase?await db.supplier.create({data:{name:'ISOLATED '+randomUUID()}}):await db.customer.create({data:{name:'ISOLATED '+randomUUID(),assignedSalesmanId:emp.id}});
+ for(const [kind,key,id,config] of [['identity',owner,emp.id,{canPurchase:purchase}],['product',externalKey(p.name,'pkt'),p.id,{unitFactor:1}],[purchase?'supplier':'customer',externalKey(party.name),party.id,{}]] as const)await db.ledgerMapping.create({data:{kind,externalKey:key,targetId:id,config}});
+ const invoice=randomUUID(),ids=[];for(const qty of [1,2]){const input=eventSchema.parse({externalId:randomUUID(),revision:1,historical:false,operation:'upsert',entry:{entry_date:'2026-01-10',type:purchase?'P':'S',item:p.name,category:'Atta',qty,unit:'pkt',rate:105,amount:qty*105,paid:qty*10,party:party.name,invoice,created_by:owner,taxMode:'inclusive',gstRate:5,paymentMethod:'Cash'}});ids.push((await receive(input,owner,emp.id)).id);}
+ await assert.rejects(postInvoiceGroup([ids[0]],owner),/every received line/);await assert.rejects(postInvoiceGroup(ids,randomUUID()),/unavailable/);
+ const res=await Promise.all([postInvoiceGroup(ids,owner),postInvoiceGroup(ids,owner)]);assert.equal(res[0].documentId,res[1].documentId);
+ assert.equal((await db.product.findUniqueOrThrow({where:{id:p.id}})).stock,purchase?23:17);
+ if(purchase){const doc=await db.purchaseOrder.findUniqueOrThrow({where:{id:res[0].documentId},include:{items:true,payments:true}});assert.equal(doc.total,315);assert.equal(doc.taxTotal,15);assert.equal(doc.paidAmount,30);assert.equal(doc.items.length,2);assert.equal(doc.payments.length,1);}else{const doc=await db.order.findUniqueOrThrow({where:{id:res[0].documentId},include:{items:true,invoice:{include:{payments:true}}}});assert.equal(doc.total,315);assert.equal(doc.subtotal,300);assert.equal(doc.tax,15);assert.equal(doc.items.length,2);assert.equal(doc.invoice?.paidAmount,30);assert.equal(doc.invoice?.payments.length,1);}
+ assert.equal(await db.ledgerEvent.count({where:{id:{in:ids},state:'posted'}}),2);assert((await postInvoiceGroup(ids,owner)).replay);
+ }
+ console.log('PASS grouped sales/purchases: complete-invoice gate, ownership, concurrent replay, aggregate stock once, multiple lines one header/payment, GST totals');
+}main().finally(()=>db.$disconnect()).catch(e=>{console.error(e);process.exit(1)});

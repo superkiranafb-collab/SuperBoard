@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {db} from '../../src/lib/db';import {receive} from '../../src/lib/ledger-sync/service';import {linkPurchaseHistory} from '../../src/lib/ledger-sync/purchase-history';import {eventSchema,externalKey} from '../../src/lib/ledger-sync/validation';
+async function main(){
+ assert(process.env.DATABASE_URL?.includes('127.0.0.1:5440'));
+ const owner=randomUUID(),e=await db.employee.create({data:{name:'ISOLATED history',department:'Procurement',role:'Staff',salary:0}}),s=await db.supplier.create({data:{name:'ISOLATED '+randomUUID()}}),p=await db.product.create({data:{name:'ISOLATED '+randomUUID(),sku:randomUUID(),stock:100,costPrice:10,salePrice:20,gstRate:5}});
+ for(const [kind,key,id,config] of [['identity',owner,e.id,{canPurchase:true}],['supplier',externalKey(s.name),s.id,{}],['product',externalKey(p.name,'bag'),p.id,{unitFactor:1}]] as const)await db.ledgerMapping.create({data:{kind,externalKey:key,targetId:id,config}});
+ const invoice=randomUUID(),rows=[];for(const qty of [1,2]){const input=eventSchema.parse({externalId:randomUUID(),revision:1,historical:true,operation:'upsert',entry:{entry_date:'2025-01-01',type:'P',item:p.name,category:'Atta',qty,unit:'bag',rate:10.5,amount:qty*10.5,paid:0,party:s.name,invoice,created_by:owner,taxMode:'inclusive',gstRate:5,paymentMethod:'Credit'}});rows.push(await receive(input,owner,e.id));}
+ const po=await db.purchaseOrder.create({data:{number:invoice,supplierId:s.id,date:new Date('2025-01-01'),status:'Received',total:31.5,taxTotal:1.5,paidAmount:0,items:{create:{productId:p.id,qty:3,price:10,total:31.5,taxPct:5}}}});
+ await assert.rejects(linkPurchaseHistory([rows[0].id],po.id,'admin','Reviewed original invoice'),/every reviewed row/);
+ const result=await linkPurchaseHistory(rows.map(r=>r.id),po.id,'admin','Original supplier invoice verified');assert.equal(result.linked,2);assert.equal(result.financialWrites,0);assert.equal((await db.product.findUniqueOrThrow({where:{id:p.id}})).stock,100);assert.equal(await db.purchasePayment.count({where:{purchaseId:po.id}}),0);
+ await assert.rejects(linkPurchaseHistory(rows.map(r=>r.id),po.id,'admin','Replay attempt'),/changed/);
+ console.log('PASS grouped purchase history: full-invoice requirement, one claim, no stock or payment writes, replay denied');
+}main().finally(()=>db.$disconnect()).catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,7 @@
+# Explicit installation-script allowlist; never enable all dependency scripts.
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  prisma: true
+  esbuild: true
+  tesseract.js: true
