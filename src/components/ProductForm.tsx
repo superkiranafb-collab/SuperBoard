@@ -52,12 +52,14 @@ export default function ProductForm({
   initialPreviewUrl?: string | null;
 }) {
   const [active, setActive] = useState(values?.active ?? true);
+  const [requestId] = useState(()=>crypto.randomUUID());
 
   const legacyUnit = values?.unit && !UNITS.includes(values.unit) ? values.unit : null;
 
   return (
     <form action={action} className="space-y-6">
       {values?.id && <input type="hidden" name="id" value={values.id} />}
+      {!values?.id && <input type="hidden" name="requestId" value={requestId} />}
 
       {/* ---------- Header: identity + active toggle ---------- */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-canvas/60 px-4 py-3">
@@ -155,8 +157,8 @@ export default function ProductForm({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <Field label="Stock Quantity">
-              <input name="stock" type="number" min="0" defaultValue={values?.stock ?? 0} className={inputClass} />
+            <Field label={values?.id ? "Stock Quantity (change via audited adjustment)" : "Opening Stock (journaled at creation)"}>
+              <input name="stock" type="number" min="0" step="1" defaultValue={values?.stock ?? 0} readOnly={!!values?.id} className={inputClass + (values?.id ? " opacity-70" : "")} />
             </Field>
             <Field label="Reorder Level">
               <input name="reorderLevel" type="number" min="0" defaultValue={values?.reorderLevel ?? 10} className={inputClass} />

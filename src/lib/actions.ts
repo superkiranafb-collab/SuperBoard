@@ -67,36 +67,29 @@ async function productDataFromForm(formData: FormData) {
 }
 
 export async function createProduct(formData: FormData) {
-  await guard("inventory");
-  const data = await productDataFromForm(formData);
-  if (!data.name || !data.sku) {
-    throw new Error("Product name and SKU are required.");
-  }
-  await db.product.create({ data });
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
-  redirect("/inventory");
+  const session=await getSession();if(!session)redirect('/login');await guard('inventory');const data=await productDataFromForm(formData);if(!data.name||!data.sku)throw new Error('Product name and SKU are required.');
+  const {createNativeProduct}=await import('@/lib/golden-grain/native-inventory');await createNativeProduct({...data,requestId:str(formData,'requestId')},session.id);revalidatePath('/inventory');revalidatePath('/dashboard');redirect('/inventory');
 }
 
 export async function updateProduct(formData: FormData) {
   await guard("inventory");
   const id = str(formData, "id");
   const data = await productDataFromForm(formData);
-  if (!data.name || !data.sku) {
-    throw new Error("Product name and SKU are required.");
+  if (!data.name || !data.sku || data.costPrice<0 || data.salePrice<0) {
+    throw new Error("Product name/SKU are required and prices cannot be negative.");
   }
-  await db.product.update({ where: { id }, data });
+  const {stock:_unchangedStock,...masterData}=data;
+  await db.product.update({ where: { id }, data: masterData });
   revalidatePath("/inventory");
   revalidatePath("/dashboard");
   redirect("/inventory");
 }
 
 export async function deleteProduct(formData: FormData) {
-  await guard("inventory");
-  const id = str(formData, "id");
-  await db.product.delete({ where: { id } });
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
+  await guard('inventory');const id=str(formData,'id');const changed=await db.product.updateMany({where:{id,active:true},data:{active:false}});if(!changed.count)throw new Error('Product already archived or missing.');revalidatePath('/inventory');revalidatePath('/dashboard');
+}
+export async function adjustInventory(formData: FormData) {
+ const session=await getSession();if(!session)redirect('/login');await guard('inventory');const {adjustNativeInventory}=await import('@/lib/golden-grain/native-inventory');await adjustNativeInventory({requestId:str(formData,'requestId'),productId:str(formData,'productId'),delta:Number(str(formData,'delta')),reason:str(formData,'reason'),note:str(formData,'note')},session.id);revalidatePath('/inventory');revalidatePath('/dashboard');revalidatePath('/reports');
 }
 
 export async function createCategory(formData: FormData) {
