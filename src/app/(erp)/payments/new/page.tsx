@@ -1,10 +1,10 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ArrowLeft, Banknote } from "lucide-react";
 import { db } from "@/lib/db";
 import { createPayment } from "@/lib/actions";
 import { PageHeader, Card, Field, btnPrimary, btnSecondary, inputClass } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils";
-import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 
@@ -16,7 +16,9 @@ export default async function NewPaymentPage({
   searchParams: Promise<{ invoiceId?: string }>;
 }) {
   const _session = await getSession();
-  if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard");
+  if (!_session) redirect("/login");
+  const paymentActor = await db.user.findUnique({where:{id:_session.id}});
+  if (!paymentActor?.active || !["Admin","Manager","Accounts"].includes(paymentActor.role)) redirect("/dashboard");
 
   const { invoiceId } = await searchParams;
   const openInvoices = await db.invoice.findMany({
@@ -41,6 +43,7 @@ export default async function NewPaymentPage({
       />
       <Card className="p-6 max-w-2xl">
         <form action={createPayment} className="space-y-5">
+                <input type="hidden" name="requestId" value={randomUUID()} />
           <Field label="Invoice *">
             <select name="invoiceId" required defaultValue={selected?.id || ""} className={inputClass}>
               <option value="">Select an unpaid invoice…</option>
@@ -59,7 +62,7 @@ export default async function NewPaymentPage({
               <input
                 name="amount"
                 type="number"
-                min="1"
+                min="0.01"
                 step="0.01"
                 required
                 defaultValue={selected ? (selected.amount - selected.paidAmount).toFixed(2) : ""}
@@ -67,8 +70,9 @@ export default async function NewPaymentPage({
               />
             </Field>
             <Field label="Method">
-              <select name="method" defaultValue="UPI" className={inputClass}>
-                {["Cash", "UPI", "Bank Transfer", "Cheque", "Credit"].map((m) => (
+              <select name="method" required defaultValue="" className={inputClass}>
+                <option value="">Select method…</option>
+                {["Cash", "UPI", "Bank Transfer", "Cheque"].map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>

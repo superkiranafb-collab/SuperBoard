@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Plus, IndianRupee, Wallet, Receipt, TrendingDown } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -93,11 +94,16 @@ export default async function FinancePage() {
                   <Td className="text-right">
                     {inv.status !== "Paid" ? (
                       <form action={recordPayment} className="flex gap-1.5 justify-end">
+                <input type="hidden" name="requestId" value={randomUUID()} />
+                  <select name="method" required aria-label="Collection method" className="rounded-lg border border-slate-200 px-2 text-sm">
+                    <option value="">Method…</option>
+                    {["Cash", "UPI", "Bank Transfer", "Cheque"].map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
                         <input type="hidden" name="invoiceId" value={inv.id} />
                         <input
                           name="amount"
                           type="number"
-                          min="1"
+                          min="0.01"
                           step="0.01"
                           required
                           placeholder="₹"
@@ -145,7 +151,7 @@ export default async function FinancePage() {
                   </select>
                 </Field>
                 <Field label="Amount (₹)">
-                  <input name="amount" type="number" min="1" step="0.01" required className={inputClass} />
+                  <input name="amount" type="number" min="0.01" step="0.01" required className={inputClass} />
                 </Field>
               </div>
               <Field label="Date">

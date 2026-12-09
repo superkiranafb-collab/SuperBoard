@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
@@ -205,11 +206,16 @@ export default async function OrderDetailPage({
               </div>
               {order.invoice.status !== "Paid" && (
                 <form action={recordPayment} className="flex gap-2">
+                <input type="hidden" name="requestId" value={randomUUID()} />
+                  <select name="method" required aria-label="Collection method" className="rounded-lg border border-slate-200 px-2 text-sm">
+                    <option value="">Method…</option>
+                    {["Cash", "UPI", "Bank Transfer", "Cheque"].map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
                   <input type="hidden" name="invoiceId" value={order.invoice.id} />
                   <input
                     name="amount"
                     type="number"
-                    min="1"
+                    min="0.01"
                     step="0.01"
                     required
                     placeholder="Amount received (₹)"

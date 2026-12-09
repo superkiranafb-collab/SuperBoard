@@ -687,18 +687,8 @@ export async function deletePurchase(formData: FormData) {
 /* ---------------------------------- Finance ------------------------------ */
 
 export async function recordPayment(formData: FormData) {
-  await guard("finance");
-  const invoiceId = str(formData, "invoiceId");
-  const amount = num(formData, "amount");
-  const method = whitelist(str(formData, "method"), PAYMENT_METHODS2, "UPI");
-  const reference = str(formData, "reference") || null;
-  if (!invoiceId || amount <= 0) return;
-  await applyPayment(invoiceId, amount, method, reference, null, new Date());
-  revalidatePath("/finance");
-  revalidatePath("/sales");
-  revalidatePath("/dashboard");
-  revalidatePath("/payments");
-  revalidatePath("/invoices");
+  const payment = await applyPayment(formData);
+  revalidatePaymentViews(payment.invoiceId);
 }
 
 export async function createExpense(formData: FormData) {
@@ -984,11 +974,13 @@ export async function createInvoiceManual(formData: FormData) {
 }
 
 export async function deleteInvoice(formData: FormData) {
-  await guard("sales");
+  const session = await getSession();
+  if (!session) throw new Error("Sign in required");
+  const actor = await db.user.findUnique({where:{id:session.id}});
+  if (!actor?.active || !["Admin","Manager","Accounts"].includes(actor.role)) throw new Error("Invoice deletion is restricted");
   const id = str(formData, "id");
-  const inv = await db.invoice.findUnique({ where: { id }, select: { paidAmount: true, orderId: true } });
-  if (!inv || inv.paidAmount > 0 || inv.orderId) return; // manual, unpaid invoices only
-  await db.invoice.delete({ where: { id } });
+  const removed = await db.$executeRaw(Prisma.sql`DELETE FROM "Invoice" i WHERE i.id=${id} AND i."paidAmount"=0 AND i."orderId" IS NULL AND i.status='Unpaid' AND NOT EXISTS(SELECT 1 FROM "Payment" p WHERE p."invoiceId"=i.id)`);
+  if (!removed) throw new Error("Only unpaid manual invoices without payments can be deleted");
   revalidatePath("/invoices");
   revalidatePath("/finance");
   redirect("/invoices");
@@ -996,60 +988,28 @@ export async function deleteInvoice(formData: FormData) {
 
 /* -------------------------------- Payments ------------------------------- */
 
-async function applyPayment(invoiceId: string, amount: number, method: string, reference: string | null, notes: string | null, date: Date) {
-  const inv = await db.invoice.findUnique({ where: { id: invoiceId } });
-  if (!inv || amount <= 0) return null;
-  const payNumber = nextNumber("PAY", await db.payment.count());
-  const paid = Math.min(inv.amount, inv.paidAmount + amount);
-  const status = paid >= inv.amount ? "Paid" : "Partial";
-  await db.payment.create({
-    data: {
-      number: payNumber,
-      invoiceId,
-      amount,
-      method,
-      reference,
-      notes,
-      date,
-    },
-  });
-  await db.invoice.update({ where: { id: invoiceId }, data: { paidAmount: paid, status } });
-  return status;
+async function applyPayment(formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("Sign in before recording payments");
+  const { createNativePayment } = await import("@/lib/golden-grain/native-payment");
+  const date = str(formData, "date") || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return createNativePayment({requestId:str(formData,"requestId"),invoiceId:str(formData,"invoiceId"),amount:Number(str(formData,"amount")),method:str(formData,"method"),reference:str(formData,"reference"),notes:str(formData,"notes"),date},session.id);
 }
 
 export async function createPayment(formData: FormData) {
-  await guard("sales");
-  const invoiceId = str(formData, "invoiceId");
-  const amount = num(formData, "amount");
-  const method = whitelist(str(formData, "method"), PAYMENT_METHODS2, "UPI");
-  const reference = str(formData, "reference") || null;
-  const notes = str(formData, "notes") || null;
-  const date = parseDateOrNull(str(formData, "date")) || new Date();
-  if (!invoiceId || amount <= 0) redirect("/payments/new");
-  await applyPayment(invoiceId, amount, method, reference, notes, date);
-  revalidatePath("/payments");
-  revalidatePath("/invoices");
-  revalidatePath("/finance");
-  revalidatePath(`/invoices/${invoiceId}`);
-  redirect(`/invoices/${invoiceId}`);
+  const payment = await applyPayment(formData);
+  revalidatePaymentViews(payment.invoiceId);
+  redirect(`/invoices/${payment.invoiceId}`);
 }
 
-export async function deletePayment(formData: FormData) {
-  await guard("finance");
-  const id = str(formData, "id");
-  const pay = await db.payment.findUnique({ where: { id } });
-  if (!pay) return;
-  const inv = await db.invoice.findUnique({ where: { id: pay.invoiceId } });
-  await db.payment.delete({ where: { id } });
-  if (inv) {
-    const paid = Math.max(0, inv.paidAmount - pay.amount);
-    const status = paid <= 0 ? "Unpaid" : paid >= inv.amount ? "Paid" : "Partial";
-    await db.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
-  }
-  revalidatePath("/payments");
-  revalidatePath("/invoices");
-  revalidatePath("/finance");
-  revalidatePath(`/invoices/${pay.invoiceId}`);
+function revalidatePaymentViews(invoiceId: string) {
+  for (const path of ["/payments","/invoices","/finance","/sales","/dashboard","/golden-grain"]) revalidatePath(path);
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath("/sales", "layout");
+}
+
+export async function deletePayment(_formData: FormData) {
+  throw new Error("Posted payments cannot be deleted. An audited reversal workflow is required; no records were changed.");
 }
 
 /* ------------------------------ Delivery Challan -------------------------- */

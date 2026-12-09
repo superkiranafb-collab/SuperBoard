@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Printer, Banknote, Wallet } from "lucide-react";
@@ -142,16 +143,18 @@ export default async function InvoiceDetailPage({
             <Card className="p-5">
               <h2 className="font-bold text-ink-900 flex items-center gap-2"><Wallet size={16} /> Record payment</h2>
               <form action={createPayment} className="mt-3 space-y-3">
+                <input type="hidden" name="requestId" value={randomUUID()} />
                 <input type="hidden" name="invoiceId" value={inv.id} />
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-[10px] font-extrabold uppercase tracking-wide text-ink-400">Amount (₹)</label>
-                    <input name="amount" type="number" min="1" step="0.01" required defaultValue={balance.toFixed(2)} className={`${inputClass} mt-1`} />
+                    <input name="amount" type="number" min="0.01" step="0.01" required defaultValue={balance.toFixed(2)} className={`${inputClass} mt-1`} />
                   </div>
                   <div>
                     <label className="text-[10px] font-extrabold uppercase tracking-wide text-ink-400">Method</label>
-                    <select name="method" defaultValue="UPI" className={`${inputClass} mt-1`}>
-                      {["Cash", "UPI", "Bank Transfer", "Cheque", "Credit"].map((m) => <option key={m} value={m}>{m}</option>)}
+                    <select name="method" required defaultValue="" className={`${inputClass} mt-1`}>
+                      <option value="">Select method…</option>
+                {["Cash", "UPI", "Bank Transfer", "Cheque"].map((m) => <option key={m} value={m}>{m}</option>)}
                     </select>
                   </div>
                 </div>
