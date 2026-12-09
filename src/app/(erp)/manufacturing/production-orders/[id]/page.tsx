@@ -77,14 +77,16 @@ export default async function ProductionOrderDetailPage({
 
   const requirements =
     po.bom?.components.map((c) => {
-      const required = c.qtyPerUnit * (1 + c.scrapPct / 100) * po.qty;
+      const rawRequired = c.qtyPerUnit * (1 + c.scrapPct / 100) * po.qty;
+      const required = Math.ceil(rawRequired);
       const issued = issuedMap.get(c.productId) || 0;
       const remaining = Math.max(0, required - issued);
       const stock = c.product.stock;
-      return { component: c, required, issued, remaining, stock, ok: stock >= remaining };
+      return { component: c, required, issued, remaining, stock, ok: stock >= remaining && Number.isInteger(rawRequired) };
     }) ?? [];
   const materialShort = requirements.some((r) => !r.ok);
 
+  const latestFinished=po.inspections.find(i=>i.kind==="Finished");
   const nextAction = (() => {
     switch (po.stage as ProductionStage) {
       case "Planned":
@@ -98,7 +100,7 @@ export default async function ProductionOrderDetailPage({
       case "InProgress":
         return { label: "Send to quality inspection", icon: FlaskConical };
       case "QualityInspection":
-        return { label: "Complete production", icon: Check };
+        return latestFinished?.passed ? { label: "Complete production", icon: Check } : null;
       case "ProductionCompleted":
         return null; // FG receipt form handles this step
       default:
@@ -171,14 +173,14 @@ export default async function ProductionOrderDetailPage({
             <CardHeader
               icon={Boxes}
               title="Material requirements vs stock"
-              subtitle={po.bom ? `BOM ${po.bom.code} · ${po.bom.name}` : "No BOM attached"}
+              subtitle={po.bom ? `BOM ${po.bom.code} · ${po.bom.name}${po.bom.status!=="Approved"?" · NOT APPROVED":""}` : "No BOM attached"}
               right={
-                !isDone && po.bom && (
+                !isDone && po.bom && po.bom.status==="Approved" && ["Admin","Manager","Production","Inventory"].includes(session.role) && po.issues.length===0 && (
                   <form action={issueBomMaterials}>
                     <input type="hidden" name="id" value={po.id} />
                     <button
                       type="submit"
-                      disabled={materialShort}
+                      disabled={materialShort || requirements.length===0 || po.bom?.status!=="Approved"}
                       className={btnPrimary + " disabled:opacity-50"}
                       title={materialShort ? "Stock shortage — purchase before issuing" : undefined}
                     >
@@ -321,7 +323,7 @@ export default async function ProductionOrderDetailPage({
             )}
 
             {/* Finished goods receipt */}
-            {po.stage === "ProductionCompleted" && (
+            {po.stage === "ProductionCompleted" && ["Admin","Manager","Production","Inventory"].includes(session.role) && (
               <form action={receiveFinishedGoods} className="mt-5 border border-pastel-green bg-pastel-green/30 rounded-2xl p-4">
                 <input type="hidden" name="id" value={po.id} />
                 <p className="text-xs font-bold text-pastel-green-ink flex items-center gap-1.5">
@@ -332,7 +334,9 @@ export default async function ProductionOrderDetailPage({
                   name="qty"
                   min={1}
                   step="1"
-                  defaultValue={Math.round(po.qty)}
+                  defaultValue={Math.floor(po.qty)}
+                  max={Math.floor(po.qty)}
+                  required
                   className={inputClass + " mt-2"}
                 />
                 <button type="submit" className={btnPrimary + " w-full mt-3"}>
@@ -343,11 +347,12 @@ export default async function ProductionOrderDetailPage({
           </Card>
 
           {/* Quality inspection */}
-          {(po.stage === "QualityInspection" || po.stage === "InProgress" || po.inspections.length > 0) && (
+          {(po.stage === "QualityInspection" || po.stage === "ProductionStarted" || po.stage === "InProgress" || po.inspections.length > 0) && (
             <Card className="p-5">
               <h2 className="text-[15px] font-extrabold text-ink-900 flex items-center gap-2">
                 <FlaskConical size={16} className="text-ink-400" /> Quality inspection
               </h2>
+              {["Admin","Manager","QC"].includes(session.role) && (
               <form action={recordInspection} className="mt-3 space-y-3">
                 <input type="hidden" name="productionOrderId" value={po.id} />
                 <div className="flex gap-2">
@@ -366,6 +371,7 @@ export default async function ProductionOrderDetailPage({
                   Record inspection
                 </button>
               </form>
+              )}
 
               {po.inspections.length > 0 && (
                 <ul className="mt-4 space-y-2 max-h-48 overflow-y-auto">

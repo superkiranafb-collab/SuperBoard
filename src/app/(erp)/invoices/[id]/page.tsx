@@ -15,7 +15,7 @@ import {
   inputClass,
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
-import { createPayment, deleteInvoice } from "@/lib/actions";
+import { createPayment, deleteInvoice, reversePayment } from "@/lib/actions";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
@@ -78,7 +78,7 @@ export default async function InvoiceDetailPage({
               </div>
               <TableWrap>
                 <thead>
-                  <tr><Th>Product</Th><Th>Qty</Th><Th>Rate</Th><Th className="text-right">Amount</Th></tr>
+                  <tr><Th>Product</Th><Th>Qty</Th><Th>Rate</Th><Th className="text-right">Amount</Th><Th>Correction</Th></tr>
                 </thead>
                 <tbody>
                   {inv.order.items.map((it) => (
@@ -104,7 +104,7 @@ export default async function InvoiceDetailPage({
             </div>
             <TableWrap>
               <thead>
-                <tr><Th>Number</Th><Th>Date</Th><Th>Method</Th><Th>Reference</Th><Th className="text-right">Amount</Th></tr>
+                <tr><Th>Number</Th><Th>Date</Th><Th>Method</Th><Th>Reference</Th><Th className="text-right">Amount</Th><Th>Correction</Th></tr>
               </thead>
               <tbody>
                 {inv.payments.map((p) => (
@@ -114,10 +114,11 @@ export default async function InvoiceDetailPage({
                     <Td>{p.method}</Td>
                     <Td className="text-ink-500">{p.reference || "—"}</Td>
                     <Td className="text-right font-bold">{formatCurrency(p.amount)}</Td>
+                    <Td>{p.amount>0 && ["Admin","Manager","Accounts"].includes(_session.role) && (()=>{const reversed=inv.payments.filter(r=>r.reference===p.id&&r.amount<0).reduce((s,r)=>s-r.amount,0);const remaining=Math.max(0,p.amount-reversed);return remaining>0?<details><summary className="cursor-pointer text-xs text-brand-rose">Reverse…</summary><form action={reversePayment} className="min-w-52 space-y-2 py-2"><input type="hidden" name="paymentId" value={p.id}/><input type="hidden" name="requestId" value={randomUUID()}/><input type="hidden" name="date" value={new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})}/><input name="amount" type="number" min="0.01" max={remaining.toFixed(2)} step="0.01" defaultValue={remaining.toFixed(2)} required className={`${inputClass} text-right`}/><input name="reason" minLength={3} maxLength={1000} required placeholder="Reason for reversal" className={inputClass}/><button type="submit" className="rounded-lg bg-brand-rose px-3 py-2 text-xs font-bold text-white">Post reversal</button></form></details>:<span className="text-xs text-ink-400">Reversed</span>;})()}</Td>
                   </tr>
                 ))}
                 {inv.payments.length === 0 && (
-                  <tr><Td colSpan={5} className="text-center text-ink-500 py-8">No payments recorded yet.</Td></tr>
+                  <tr><Td colSpan={6} className="text-center text-ink-500 py-8">No payments recorded yet.</Td></tr>
                 )}
               </tbody>
             </TableWrap>

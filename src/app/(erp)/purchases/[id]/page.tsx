@@ -1,3 +1,5 @@
+import {purchaseLine} from "@/lib/golden-grain/purchase-math";
+import {randomUUID} from "node:crypto";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
@@ -13,7 +15,7 @@ import {
   Td,
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
-import { deletePurchase, updatePurchaseStatus } from "@/lib/actions";
+import { deletePurchase, updatePurchaseStatus, recordSupplierPayment } from "@/lib/actions";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { canAccess } from "@/lib/permissions";
 import { getSession } from "@/lib/auth";
@@ -40,11 +42,7 @@ export default async function PurchaseDetailPage({
   if (!po) notFound();
 
   const line = po.items.map((it) => {
-    const base = it.qty * it.price;
-    const taxable = base - (base * Math.min(100, Math.max(0, it.discountPct))) / 100;
-    const tax = (taxable * it.taxPct) / 100;
-    const cess = (taxable * Math.max(0, it.cessPct)) / 100;
-    return { ...it, base, taxable, tax, cess };
+    return {...it,...purchaseLine(it.qty,it.price,it.discountPct,it.taxPct,it.cessPct)};
   });
   const subtotal = line.reduce((s, l) => s + l.taxable, 0);
   const supplierLines = [
@@ -196,6 +194,19 @@ export default async function PurchaseDetailPage({
               </form>
             )}
             <p className="text-sm">Paid {formatCurrency(po.paidAmount)} · Outstanding {formatCurrency(Math.max(0,po.total-po.paidAmount))}</p>
+            {po.status!=="Cancelled" && po.total>po.paidAmount && ["Admin","Manager","Accounts"].includes(_session.role) && (
+              <form action={recordSupplierPayment} className="space-y-3 border-t border-canvas pt-3">
+                <h3 className="font-bold">Record supplier payment</h3>
+                <input type="hidden" name="requestId" value={randomUUID()} />
+                <input type="hidden" name="purchaseId" value={po.id} />
+                <label className="block text-xs">Amount (₹)<input className="block w-full rounded-lg border p-2" name="amount" type="number" min="0.01" step="0.01" max={(po.total-po.paidAmount).toFixed(2)} required /></label>
+                <label className="block text-xs">Method<select className="block w-full rounded-lg border p-2" name="method" defaultValue="" required><option value="">Select method…</option>{["Cash","UPI","Bank Transfer","Cheque","RTGS","NEFT"].map(m=><option key={m} value={m}>{m}</option>)}</select></label>
+                <label className="block text-xs">Payment date<input className="block w-full rounded-lg border p-2" name="date" type="date" defaultValue={new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})} required /></label>
+                <label className="block text-xs">Reference<input className="block w-full rounded-lg border p-2" name="reference" maxLength={200} /></label>
+                <label className="block text-xs">Notes<input className="block w-full rounded-lg border p-2" name="notes" maxLength={2000} /></label>
+                <button type="submit" className={btnPrimary}>Record payment</button>
+              </form>
+            )}
             {po.payments.map(p=><p key={p.id} className="text-xs">{formatDate(p.date)} · {p.method} · {formatCurrency(p.amount)} · {p.number}</p>)}
             {po.status!=="Received"&&po.paidAmount===0&&<DeleteButton action={deletePurchase} id={po.id} label="Delete this purchase bill" />}
           </Card>

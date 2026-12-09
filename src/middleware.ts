@@ -28,7 +28,8 @@ export async function middleware(req: NextRequest) {
   if (token) {
     try {
       await jwtVerify(token, secret());
-      if (isLogin) return redirectTo(req, "/dashboard");
+      // A signed token may belong to a disabled/deleted account.
+      // Let login render; server-side getSession rechecks account state.
       return NextResponse.next();
     } catch {
       // invalid token — send to login and drop the cookie

@@ -45,7 +45,7 @@ export default async function NewReturnPage({
       <PageHeader
         eyebrow="Orders"
         title="Add Sales Return"
-        subtitle={linkOrder ? `Pre-filled from ${linkOrder.number} — keep only the returned lines` : "Goods coming back from a customer — restocks inventory on Received"}
+        subtitle={linkOrder ? `Pre-filled from ${linkOrder.number} — record only actual returned quantities` : "Select the original sales order to create a traceable return; stock is restored after receipt"}
         action={
           <Link href="/returns" className={btnSecondary}>
             <ArrowLeft size={16} /> Back to returns

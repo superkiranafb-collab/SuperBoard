@@ -13,8 +13,9 @@ export async function createNativePayment(raw:unknown,userId:string){
  try{
  const result=await db.$queryRaw<{id:string}[]>(Prisma.sql`
  WITH actor AS MATERIALIZED(SELECT id FROM "User" WHERE id=${userId} AND active=true AND role IN ('Admin','Manager','Accounts') FOR UPDATE),
+ orderlock AS MATERIALIZED(SELECT o.id,o.status FROM "Order" o WHERE o.id=(SELECT "orderId" FROM "Invoice" WHERE id=${x.invoiceId}) FOR UPDATE),
  updated AS(UPDATE "Invoice" SET "paidAmount"=ROUND(("paidAmount"+${amount})::numeric,2)::double precision,status=CASE WHEN ROUND(("paidAmount"+${amount})::numeric,2)>=ROUND(amount::numeric,2) THEN 'Paid' ELSE 'Partial' END,"updatedAt"=NOW()
- WHERE id=${x.invoiceId} AND status IN ('Unpaid','Partial') AND "paidAmount">=0 AND ROUND(("paidAmount"+${amount})::numeric,2)<=ROUND(amount::numeric,2) AND EXISTS(SELECT 1 FROM actor) RETURNING id,"orderId",status),
+ WHERE id=${x.invoiceId} AND status IN ('Unpaid','Partial') AND "paidAmount">=0 AND ROUND(("paidAmount"+${amount})::numeric,2)<=ROUND(amount::numeric,2) AND EXISTS(SELECT 1 FROM actor) AND ("orderId" IS NULL OR EXISTS(SELECT 1 FROM orderlock WHERE status<>'Cancelled')) RETURNING id,"orderId",status),
  payment AS(INSERT INTO "Payment"(id,number,"invoiceId",amount,method,reference,notes,date,"createdAt") SELECT ${id},${'PAY-'+id.slice(-16).toUpperCase()},id,${amount},${x.method},${x.reference||null},${marker+'\nActor: '+userId+'\n'+x.notes},${new Date(x.date+'T00:00:00+05:30')},NOW() FROM updated RETURNING id),
  ord AS(UPDATE "Order" o SET "paymentStatus"=u.status,"updatedAt"=NOW() FROM updated u WHERE o.id=u."orderId" AND EXISTS(SELECT 1 FROM payment) RETURNING o.id)
  SELECT id FROM payment`);

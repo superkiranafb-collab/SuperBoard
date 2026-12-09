@@ -95,7 +95,7 @@ export default async function ReturnDetailPage({
             <form action={setReturnStatus} className="mt-3 flex gap-2">
               <input type="hidden" name="id" value={ret.id} />
               <select name="status" defaultValue={ret.status} className="flex-1 rounded-xl border border-line bg-canvas px-3 py-2.5 text-sm">
-                {["Requested", "Received", "Refunded", "Rejected"].map((st) => (
+                {["Received", "Rejected"].map((st) => (
                   <option key={st} value={st}>{st}</option>
                 ))}
               </select>
@@ -105,7 +105,7 @@ export default async function ReturnDetailPage({
               <PackageCheck size={14} className="mt-0.5 shrink-0 text-pastel-green-ink" />
               {ret.restockedAt
                 ? `Stock was restocked on ${formatDate(ret.restockedAt)} (once only).`
-                : "Marking as Received restocks these quantities into inventory — once, automatically."}
+                : "Only order-linked quantities not exceeding the original sale can be received; refunds require a separate audited payment reversal."}
             </p>
             {!ret.restockedAt && (
               <div className="mt-3 pt-3 border-t border-canvas">

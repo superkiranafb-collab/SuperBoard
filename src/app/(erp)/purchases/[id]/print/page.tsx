@@ -1,3 +1,4 @@
+import {purchaseLine,purchaseMoney} from "@/lib/golden-grain/purchase-math";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -54,10 +55,7 @@ export default async function PurchasePrintPage({
       amount: it.total,
     };
   });
-  const subtotal = po.items.reduce((s, it) => {
-    const base = it.qty * it.price;
-    return s + base - (base * Math.min(100, Math.max(0, it.discountPct))) / 100;
-  }, 0);
+  const subtotal = purchaseMoney(po.items.reduce((s,it)=>s+purchaseLine(it.qty,it.price,it.discountPct,it.taxPct,it.cessPct).taxable,0));
 
   const supplierLines = [
     po.supplier.address ? `${po.supplier.address}${po.supplier.city ? `, ${po.supplier.city}` : ""}` : po.supplier.city || undefined,

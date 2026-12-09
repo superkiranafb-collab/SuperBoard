@@ -481,60 +481,11 @@ export async function createOrder(formData: FormData) {
 }
 
 export async function updateOrderStatus(formData: FormData) {
-  await guard("sales");
-  const id = str(formData, "id");
-  const status = str(formData, "status");
-  const order = await db.order.findUnique({
-    where: { id },
-    include: { items: true },
-  });
-  if (!order) return;
-  if(await db.ledgerEvent.findFirst({where:{linkedOrderId:id}}))throw new Error("Use the audited integration workflow for linked sales; financial records cannot be silently cancelled or deleted.");
-
-  if (status === "Cancelled" && order.status !== "Cancelled") {
-    // Sequential (see createOrder note about PGlite transactions).
-    for (const it of order.items) {
-      await db.product.update({
-        where: { id: it.productId },
-        data: { stock: { increment: it.qty } },
-      });
-    }
-    await db.order.update({ where: { id }, data: { status } });
-  } else {
-    await db.order.update({ where: { id }, data: { status } });
-  }
-  revalidatePath("/sales");
-  revalidatePath(`/sales/${id}`);
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
+ const session=await getSession();if(!session)redirect('/login');await guard('sales');const id=str(formData,'id'),status=str(formData,'status');const lifecycle=await import('@/lib/golden-grain/native-sales-lifecycle');
+ if(status==='Cancelled')await lifecycle.cancelNativeOrder(id,session.id);else await lifecycle.advanceNativeOrderStatus(id,status,session.id);
+ for(const path of ['/sales','/inventory','/dashboard',`/sales/${id}`,'/invoices','/delivery-challans'])revalidatePath(path);
 }
-
-export async function deleteOrder(formData: FormData) {
-  await guard("sales");
-  const id = str(formData, "id");
-  const order = await db.order.findUnique({
-    where: { id },
-    include: { items: true },
-  });
-  if (!order) return;
-  if(await db.ledgerEvent.findFirst({where:{linkedOrderId:id}}))throw new Error("Use the audited integration workflow for linked sales; financial records cannot be silently cancelled or deleted.");
-  // Sequential (see createOrder note about PGlite transactions).
-  if (order.status !== "Cancelled") {
-    for (const it of order.items) {
-      await db.product.update({
-        where: { id: it.productId },
-        data: { stock: { increment: it.qty } },
-      });
-    }
-  }
-  // Invoice references the order — remove it first (FK constraint).
-  await db.invoice.deleteMany({ where: { orderId: id } });
-  await db.order.delete({ where: { id } });
-  revalidatePath("/sales");
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
-  redirect("/sales");
-}
+export async function deleteOrder(_formData: FormData) { await guard('sales');throw new Error('Sales orders are permanent audit records; cancel through the audited stock and delivery workflow instead.'); }
 
 /* -------------------------------- Purchases ------------------------------ */
 
@@ -558,120 +509,33 @@ const PAYMENT_TERMS = ["Custom", "Due On Receipt", "Net 15", "Net 30", "Net 45",
 const PAYMENT_TYPES = ["Cash", "UPI", "Bank Transfer", "Cheque", "Credit", "RTGS", "NEFT"];
 
 export async function createPurchase(formData: FormData) {
-  await guard("purchases");
-  const supplierId = str(formData, "supplierId");
-  const invDate = parseDateOrNull(str(formData, "billDate")) || new Date();
-  const dueDate = parseDateOrNull(str(formData, "dueDate"));
-  const supplierPoDate = parseDateOrNull(str(formData, "supplierPoDate"));
-  const deliveryDate = parseDateOrNull(str(formData, "deliveryDate"));
-  const notes = str(formData, "notes") || null;
-  const reverseCharge = ["on", "true", "1"].includes(str(formData, "reverseCharge").toLowerCase());
-  const billDiscountPct = Math.max(0, num(formData, "discountPct"));
-  const copies = Math.max(1, Math.round(num(formData, "copies")) || 1);
-  const paymentTerms = whitelist(str(formData, "paymentTerms"), PAYMENT_TERMS, "Custom");
-  const paymentType = whitelist(str(formData, "paymentType"), PAYMENT_TYPES, "Credit");
-  const ALLOWED_UNITS = new Set(["pcs", "kg", "g", "L", "ml", "box", "packet"]);
-  const items = (JSON.parse(str(formData, "items") || "[]") as PurchaseLine[])
-    .filter((i) => i.productId && i.qty > 0 && i.price >= 0)
-    .map((i) => ({ ...i, unit: i.unit && ALLOWED_UNITS.has(i.unit) ? i.unit : undefined }));
-
-  if (!supplierId || items.length === 0) redirect("/purchases/new");
-
-  // Per-line math: base → line discount → taxable value → tax + cess
-  const computed = items.map((i) => {
-    const base = i.qty * i.price;
-    const discountPct = Math.min(100, Math.max(0, i.discountPct ?? 0));
-    const disc = (base * discountPct) / 100;
-    const taxable = base - disc;
-    const taxPct = Math.max(0, i.taxPct ?? 18);
-    const cessPct = Math.max(0, i.cessPct ?? 0);
-    const tax = (taxable * taxPct) / 100;
-    const cess = (taxable * cessPct) / 100;
-    return { ...i, base, discountPct, disc, taxable, taxPct, cessPct, tax, cess, lineTotal: taxable + tax + cess };
-  });
-
-  const subtotal = computed.reduce((s, c) => s + c.taxable, 0);
-  const taxTotal = computed.reduce((s, c) => s + c.tax, 0);
-  const cessTotal = computed.reduce((s, c) => s + c.cess, 0);
-  const preBillDiscount = subtotal + taxTotal + cessTotal;
-  const billDiscount = (preBillDiscount * billDiscountPct) / 100;
-  const grand = preBillDiscount - billDiscount;
-  const roundOff = Math.round(grand) - grand;
-  const total = Math.round(grand);
-
-  const count = await db.purchaseOrder.count();
-
-  const created = await db.purchaseOrder.create({
-    data: {
-      number: nextNumber("PO", count),
-      supplierId,
-      date: invDate,
-      total,
-      notes,
-      reverseCharge,
-      supplierPoNo: str(formData, "supplierPoNo") || null,
-      supplierPoDate,
-      billNumber: str(formData, "billNumber") || null,
-      billDate: invDate,
-      billTime: str(formData, "billTime") || null,
-      paymentTerms,
-      dueDate,
-      stateOfSupply: str(formData, "stateOfSupply") || null,
-      ewayBillNo: str(formData, "ewayBillNo") || null,
-      transportName: str(formData, "transportName") || null,
-      vehicleNo: str(formData, "vehicleNo") || null,
-      deliveryDate,
-      deliveryLocation: str(formData, "deliveryLocation") || null,
-      termsTitle: str(formData, "termsTitle") || null,
-      terms: str(formData, "terms") || null,
-      paymentType,
-      referenceNo: str(formData, "referenceNo") || null,
-      copies,
-      discountPct: billDiscountPct,
-      discountAmt: billDiscount,
-      taxTotal,
-      cessTotal,
-      roundOff,
-      items: {
-        create: items.map((i, idx) => {
-          const c = computed[idx];
-          const mfg = parseDateOrNull(i.mfgDate || "");
-          const exp = parseDateOrNull(i.expDate || "");
-          return {
-            productId: i.productId,
-            qty: Math.round(i.qty),
-            price: i.price,
-            total: c.lineTotal,
-            count: Math.max(1, Math.round(i.count || 1)),
-            unit: i.unit || null,
-            batchNo: i.batchNo || null,
-            mfgDate: mfg,
-            expDate: exp,
-            freeQty: Math.max(0, i.freeQty ?? 0),
-            discountPct: c.discountPct,
-            taxLabel: i.taxLabel || "GST@18%",
-            taxPct: c.taxPct,
-            cessPct: c.cessPct,
-          };
-        }),
-      },
-    },
-  });
-  revalidatePath("/purchases");
-  redirect(`/purchases/${created.id}`);
+  const session=await getSession();if(!session)redirect("/login");
+  const {createNativePurchase}=await import("@/lib/golden-grain/native-purchase");
+  const keys=["notes","supplierPoNo","billNumber","billTime","stateOfSupply","ewayBillNo","transportName","vehicleNo","deliveryLocation","termsTitle","terms","referenceNo","dueDate","supplierPoDate","deliveryDate","reverseCharge","copies","paymentTerms","paymentType"];
+  const details=Object.fromEntries(keys.map(k=>[k,str(formData,k)]));
+  const purchase=await createNativePurchase({requestId:str(formData,"requestId"),supplierId:str(formData,"supplierId"),billDate:str(formData,"billDate"),discountPct:Number(str(formData,"discountPct")),items:JSON.parse(str(formData,"items")||"[]"),details},session.id);
+  for(const path of ["/purchases","/finance","/dashboard","/golden-grain"])revalidatePath(path);
+  redirect(`/purchases/${purchase.id}`);
 }
 
 export async function updatePurchaseStatus(formData: FormData) {
-  await guard("purchases");
+  const session=await getSession();if(!session)redirect("/login");
+  const {purchaseActor,receiveNativePurchase}=await import("@/lib/golden-grain/native-purchase");
+  await purchaseActor(session.id);
   const id=str(formData,"id"),status=str(formData,"status");
-  if(!["Received","Cancelled"].includes(status))throw new Error("Invalid purchase transition");
-  // Claim Ordered -> Received once, then increase all SKU quantities atomically.
-  if(status==="Received")await db.$executeRaw(Prisma.sql`
-    WITH receipt AS(UPDATE "PurchaseOrder" SET status='Received',"updatedAt"=NOW() WHERE id=${id} AND status='Ordered' RETURNING id),
-    quantities AS(SELECT "productId",sum(qty)::integer AS qty FROM "PurchaseItem" WHERE "purchaseId" IN(SELECT id FROM receipt) GROUP BY "productId")
-    UPDATE "Product" p SET stock=stock+q.qty,"updatedAt"=NOW() FROM quantities q WHERE p.id=q."productId"`);
-  else await db.purchaseOrder.updateMany({where:{id,status:"Ordered",paidAmount:0},data:{status:"Cancelled"}});
-  revalidatePath("/purchases");revalidatePath("/inventory");revalidatePath("/dashboard");
+  if(status==="Received")await receiveNativePurchase(id,session.id);
+  else if(status==="Cancelled"){
+    const changed=await db.$executeRaw(Prisma.sql`UPDATE "PurchaseOrder" p SET status='Cancelled',"updatedAt"=NOW() WHERE p.id=${id} AND p.status='Ordered' AND p."paidAmount"=0 AND NOT EXISTS(SELECT 1 FROM "PurchasePayment" WHERE "purchaseId"=p.id) AND NOT EXISTS(SELECT 1 FROM "LedgerEvent" WHERE "linkedPurchaseId"=p.id)`);
+    if(!changed)throw new Error("Only unpaid, unreceived native purchases may be cancelled");
+  }else throw new Error("Invalid purchase status");
+  for(const path of ["/purchases","/inventory","/dashboard","/finance","/golden-grain",`/purchases/${id}`])revalidatePath(path);
+}
+
+export async function recordSupplierPayment(formData: FormData) {
+  const session=await getSession();if(!session)redirect("/login");
+  const {createNativeSupplierPayment}=await import("@/lib/golden-grain/native-supplier-payment");
+  const payment=await createNativeSupplierPayment({requestId:str(formData,"requestId"),purchaseId:str(formData,"purchaseId"),amount:Number(str(formData,"amount")),method:str(formData,"method"),reference:str(formData,"reference"),notes:str(formData,"notes"),date:str(formData,"date")},session.id);
+  for(const path of ["/purchases","/finance","/reports","/dashboard","/golden-grain",`/purchases/${payment.purchaseId}`])revalidatePath(path);
 }
 
 export async function deletePurchase(formData: FormData) {
@@ -919,23 +783,7 @@ export async function setProformaStatus(formData: FormData) {
 }
 
 export async function convertProformaToOrder(formData: FormData) {
-  await guard("sales");
-  const id = str(formData, "id");
-  const pf = await db.proformaInvoice.findUnique({ where: { id }, include: { items: true } });
-  if (!pf || pf.status === "Converted" || pf.status === "Cancelled") redirect("/proforma");
-  const items: LineItem[] = pf!.items.map((i) => ({ productId: i.productId, qty: i.qty, price: i.price }));
-  const notes = `${pf!.notes ? pf!.notes + "\n" : ""}Converted from ${pf!.number}`.trim();
-  const order = await placeOrderFromData({
-    customerId: pf!.customerId,
-    items,
-    discount: pf!.discount,
-    tax: pf!.tax,
-    total: pf!.total,
-    notes,
-  });
-  await db.proformaInvoice.update({ where: { id }, data: { status: "Converted", orderId: order.id } });
-  revalidatePath("/proforma");
-  redirect(`/sales/${order.id}`);
+ const session=await getSession();if(!session)redirect('/login');await guard('sales');const id=str(formData,'id');const {convertNativeDocument}=await import('@/lib/golden-grain/native-document-conversion');const orderId=await convertNativeDocument('proforma',id,session.id);for(const p of ['/proforma','/sales','/invoices','/inventory','/dashboard','/finance'])revalidatePath(p);redirect(`/sales/${orderId}`);
 }
 
 export async function deleteProforma(formData: FormData) {
@@ -1008,6 +856,10 @@ function revalidatePaymentViews(invoiceId: string) {
   revalidatePath("/sales", "layout");
 }
 
+export async function reversePayment(formData: FormData) {
+ const session=await getSession();if(!session)throw new Error('Sign in required');const {reverseNativePayment}=await import('@/lib/golden-grain/native-payment-reversal');const p=await reverseNativePayment({requestId:str(formData,'requestId'),paymentId:str(formData,'paymentId'),amount:Number(str(formData,'amount')),reason:str(formData,'reason'),date:str(formData,'date')||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})},session.id);revalidatePaymentViews(p.invoiceId);redirect(`/invoices/${p.invoiceId}`);
+}
+
 export async function deletePayment(_formData: FormData) {
   throw new Error("Posted payments cannot be deleted. An audited reversal workflow is required; no records were changed.");
 }
@@ -1070,66 +922,15 @@ export async function deleteChallan(formData: FormData) {
 /* ------------------------------- Sales Return ----------------------------- */
 
 export async function createReturn(formData: FormData) {
-  await guard("sales");
-  const customerId = str(formData, "customerId");
-  const orderId = str(formData, "orderId") || null;
-  const reason = str(formData, "reason") || null;
-  const notes = str(formData, "notes") || null;
-  const date = parseDateOrNull(str(formData, "date")) || new Date();
-  const discountPct = num(formData, "discount");
-  const taxPct = num(formData, "tax");
-  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
-  if (!customerId || items.length === 0) redirect("/returns/new");
-
-  const { subtotal, tax, total } = lineTotals(items, discountPct, taxPct);
-  const count = await db.salesReturn.count();
-  const ret = await db.salesReturn.create({
-    data: {
-      number: nextNumber("SR", count),
-      orderId,
-      customerId,
-      date,
-      reason,
-      notes,
-      subtotal,
-      tax,
-      total,
-      items: {
-        create: items.map((i) => ({
-          productId: i.productId,
-          qty: i.qty,
-          price: i.price,
-          total: i.qty * i.price,
-        })),
-      },
-    },
-  });
-  revalidatePath("/returns");
-  redirect(`/returns/${ret.id}`);
+ const session=await getSession();if(!session)redirect('/login');await guard('sales');const orderId=str(formData,'orderId'),reason=str(formData,'reason')||null,notes=str(formData,'notes')||null,date=parseDateOrNull(str(formData,'date'))||new Date();let raw:unknown;try{raw=JSON.parse(str(formData,'items')||'[]')}catch{throw new Error('Invalid return lines')};if(!orderId||!Array.isArray(raw)||!raw.length||raw.length>100)throw new Error('Select the original sales order and at least one returned item');
+ const order=await db.order.findUnique({where:{id:orderId},include:{items:true,salesReturns:{where:{status:{in:['Requested','Received']}},include:{items:true}}}});if(!order||order.status==='Cancelled')throw new Error('Original active sales order required');const requested=new Map<string,number>();for(const line of raw){if(!line||typeof line!=='object')throw new Error('Invalid return item');const x=line as Record<string,unknown>;if(typeof x.productId!=='string'||!Number.isSafeInteger(x.qty)||Number(x.qty)<=0||requested.has(x.productId))throw new Error('Return lines require unique products and positive whole quantities');requested.set(x.productId,Number(x.qty));}
+ const lines=[...requested].map(([productId,qty])=>{const sold=order.items.find(i=>i.productId===productId);if(!sold)throw new Error('Product was not sold on the selected order');const pending=order.salesReturns.filter(r=>r.status==='Requested').flatMap(r=>r.items).filter(i=>i.productId===productId).reduce((sum,i)=>sum+i.qty,0);const received=order.salesReturns.filter(r=>r.status==='Received'&&r.restockedAt).flatMap(r=>r.items).filter(i=>i.productId===productId).reduce((sum,i)=>sum+i.qty,0);if(qty+pending+received>order.items.filter(i=>i.productId===productId).reduce((sum,i)=>sum+i.qty,0))throw new Error('Return quantity exceeds remaining sold quantity');const price=sold.total/sold.qty;const amount=Math.round((price*qty+Number.EPSILON)*100)/100;return {productId,qty,price,total:amount};});const subtotal=Math.round((lines.reduce((sum,i)=>sum+i.total,0)+Number.EPSILON)*100)/100;const tax=Math.round((subtotal*(order.subtotal>0?order.tax/order.subtotal:0)+Number.EPSILON)*100)/100;const total=subtotal+tax;const count=await db.salesReturn.count();const ret=await db.salesReturn.create({data:{number:nextNumber('SR',count),orderId,customerId:order.customerId,date,reason,notes,subtotal,tax,total,items:{create:lines}}});revalidatePath('/returns');redirect(`/returns/${ret.id}`);
 }
 
 export async function setReturnStatus(formData: FormData) {
-  await guard("sales");
-  const id = str(formData, "id");
-  const status = str(formData, "status");
-  if (!["Requested", "Received", "Refunded", "Rejected"].includes(status)) return;
-  const current = await db.salesReturn.findUnique({ where: { id }, include: { items: true } });
-  if (!current) return;
-  // Restock exactly once: when the return moves into Received and hasn't been restocked yet.
-  if (status === "Received" && !current.restockedAt && current.status !== "Received") {
-    for (const it of current.items) {
-      await db.product.update({
-        where: { id: it.productId },
-        data: { stock: { increment: it.qty } },
-      });
-    }
-    await db.salesReturn.update({ where: { id }, data: { status, restockedAt: new Date() } });
-  } else {
-    await db.salesReturn.update({ where: { id }, data: { status } });
-  }
-  revalidatePath("/returns");
-  revalidatePath(`/returns/${id}`);
-  revalidatePath("/inventory");
+ const session=await getSession();if(!session)redirect('/login');await guard('sales');const id=str(formData,'id'),status=str(formData,'status');const lifecycle=await import('@/lib/golden-grain/native-sales-lifecycle');
+ if(status==='Received')await lifecycle.receiveNativeSalesReturn(id,session.id);else if(status==='Rejected')await lifecycle.rejectNativeSalesReturn(id,session.id);else throw new Error('Refund requires a separately audited customer payment reversal; status cannot be manually marked Refunded');
+ for(const p of ['/returns','/inventory','/dashboard',`/returns/${id}`])revalidatePath(p);
 }
 
 export async function deleteReturn(formData: FormData) {

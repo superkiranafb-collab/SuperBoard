@@ -1,5 +1,6 @@
 "use client";
 
+import {purchaseLine,purchaseTotals} from "@/lib/golden-grain/purchase-math";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Truck, Search, Rows3 } from "lucide-react";
 import { createPurchase } from "@/lib/actions";
@@ -8,7 +9,7 @@ import { Field, inputClass, btnPrimary, btnSecondary } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export type SupplierOpt = { id: string; name: string; phone: string | null };
-export type ProductOpt = { id: string; name: string; sku: string; unit: string; costPrice: number };
+export type ProductOpt = { id: string; name: string; sku: string; unit: string; costPrice: number; gstRate?: number };
 type Line = {
   productId: string;
   count: number | "";
@@ -24,7 +25,7 @@ type Line = {
   cessPct: number;
 };
 
-const UNITS = ["pcs", "kg", "g", "L", "ml", "box", "packet"];
+const UNITS = ["Bag", "bag", "pcs", "kg", "g", "L", "ml", "box", "packet"];
 
 const TAX_OPTIONS: { label: string; pct: number }[] = [
   { label: "- NONE", pct: 0 },
@@ -47,7 +48,7 @@ const TAX_OPTIONS: { label: string; pct: number }[] = [
   { label: "IGST@40%", pct: 40 },
   { label: "GST@40%", pct: 40 },
 ];
-const taxPctOf = (label: string) => TAX_OPTIONS.find((t) => t.label === label)?.pct ?? 18;
+const taxPctOf = (label: string) => TAX_OPTIONS.find((t) => t.label === label)?.pct ?? NaN;
 
 const PAYMENT_TERMS = ["Custom", "Due On Receipt", "Net 15", "Net 30", "Net 45", "Net 60"] as const;
 const PAYMENT_TYPES = ["Credit", "Cash", "UPI", "Bank Transfer", "Cheque", "RTGS", "NEFT"] as const;
@@ -93,6 +94,8 @@ export default function PurchaseBillForm({
   suppliers: SupplierOpt[];
   products: ProductOpt[];
 }) {
+  const [requestId,setRequestId]=useState("");
+  useEffect(()=>setRequestId(crypto.randomUUID()),[]);
   const [search, setSearch] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const [phone, setPhone] = useState("");
@@ -113,7 +116,7 @@ export default function PurchaseBillForm({
       freeQty: 0,
       price: products[0]?.costPrice || 0,
       discountPct: 0,
-      taxLabel: "GST@18%",
+      taxLabel: "",
       cessPct: 0,
     },
   ]);
@@ -142,25 +145,14 @@ export default function PurchaseBillForm({
     () =>
       lines.map((l) => {
         const qtyNum = l.qty === "" ? 0 : l.qty;
-        const base = qtyNum * l.price;
-        const disc = (base * Math.min(100, Math.max(0, l.discountPct))) / 100;
-        const taxable = base - disc;
-        const taxPct = taxPctOf(l.taxLabel);
-        const tax = (taxable * taxPct) / 100;
-        const cess = (taxable * Math.max(0, l.cessPct)) / 100;
-        return { base, disc, taxable, taxPct, tax, cess, amount: taxable + tax + cess };
+        const taxPct = Number.isFinite(taxPctOf(l.taxLabel)) ? taxPctOf(l.taxLabel) : 0;
+        return purchaseLine(qtyNum,l.price,l.discountPct,taxPct,l.cessPct);
       }),
     [lines]
   );
 
   const subtotal = lineCalc.reduce((s, c) => s + c.taxable, 0);
-  const taxTotal = lineCalc.reduce((s, c) => s + c.tax, 0);
-  const cessTotal = lineCalc.reduce((s, c) => s + c.cess, 0);
-  const preDiscount = subtotal + taxTotal + cessTotal;
-  const billDiscount = (preDiscount * Math.max(0, billDiscountPct)) / 100;
-  const grand = preDiscount - billDiscount;
-  const roundOff = Math.round(grand) - grand;
-  const total = Math.round(grand);
+  const {taxTotal,cessTotal,preDiscount,billDiscount,grand,roundOff,total}=purchaseTotals(lineCalc,billDiscountPct);
   const totalQty = lines.reduce((s, l) => s + (l.qty === "" ? 0 : l.qty), 0);
 
   function updateLine(i: number, patch: Partial<Line>) {
@@ -168,7 +160,7 @@ export default function PurchaseBillForm({
   }
   function onProductChange(i: number, productId: string) {
     const p = productById.get(productId);
-    updateLine(i, { productId, price: p?.costPrice ?? 0, unit: p?.unit || "pcs" });
+    updateLine(i, { productId, price: p?.costPrice ?? 0, unit: p?.unit || "pcs", taxLabel: "" });
   }
   function addLine() {
     setLines((prev) => [
@@ -184,7 +176,7 @@ export default function PurchaseBillForm({
         freeQty: 0,
         price: products[0]?.costPrice || 0,
         discountPct: 0,
-        taxLabel: "GST@18%",
+        taxLabel: "",
         cessPct: 0,
       },
     ]);
@@ -216,6 +208,7 @@ export default function PurchaseBillForm({
 
   return (
     <form action={createPurchase} className="space-y-6">
+      <input type="hidden" name="requestId" value={requestId} />
       <input type="hidden" name="items" value={itemsJson} />
 
       {/* ============ Header bar ============ */}
@@ -369,10 +362,10 @@ export default function PurchaseBillForm({
                       <input type="number" min="1" required value={l.qty} placeholder="0" onChange={(e) => updateLine(i, { qty: e.target.value === "" ? "" : Math.max(1, Number(e.target.value) || 1) })} className={cn(cell, "text-right")} aria-label="Quantity" />
                     </td>
                     <td className="px-2 py-1.5">
-                      <input type="number" min="0" step="0.01" value={l.freeQty} onChange={(e) => updateLine(i, { freeQty: Math.max(0, Number(e.target.value) || 0) })} className={cn(cell, "text-right")} aria-label="Free quantity" />
+                      <input type="number" min="0" step="1" value={l.freeQty} onChange={(e) => updateLine(i, { freeQty: Math.max(0, Number(e.target.value) || 0) })} className={cn(cell, "text-right")} aria-label="Free quantity" />
                     </td>
                     <td className="px-2 py-1.5">
-                      <select value={l.unit} onChange={(e) => updateLine(i, { unit: e.target.value })} className={cell} aria-label="Unit">
+                      <select value={l.unit} disabled title="Base stock unit; unit conversions are not configured" onChange={(e) => updateLine(i, { unit: e.target.value })} className={cell} aria-label="Unit">
                         {(!UNITS.includes(l.unit) && l.unit ? [l.unit, ...UNITS] : UNITS).map((u) => (
                           <option key={u} value={u}>{u}</option>
                         ))}
@@ -387,7 +380,8 @@ export default function PurchaseBillForm({
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums font-bold text-ink-900">{formatCurrency(c.taxable)}</td>
                     <td className="px-2 py-1.5">
-                      <select value={l.taxLabel} onChange={(e) => updateLine(i, { taxLabel: e.target.value })} className={cell} aria-label="Tax rate">
+                      <select required value={l.taxLabel} onChange={(e) => updateLine(i, { taxLabel: e.target.value })} className={cell} aria-label="Tax rate">
+                        <option value="">Confirm GST rate…</option>
                         {TAX_OPTIONS.map((t) => (
                           <option key={t.label} value={t.label}>{t.label}</option>
                         ))}
