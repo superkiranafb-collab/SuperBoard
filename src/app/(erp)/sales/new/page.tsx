@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 export default async function NewOrderPage() {
   { const _session = await getSession(); if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard"); }
   const [customers, products, salesmen, orderCount] = await Promise.all([
-    db.customer.findMany({ orderBy: { name: "asc" } }),
-    db.product.findMany({ orderBy: { name: "asc" } }),
+    db.customer.findMany({ where:{active:true},orderBy: { name: "asc" } }),
+    db.product.findMany({ where:{active:true},orderBy: { name: "asc" } }),
     db.employee.findMany({
       where: { status: "Active" },
       orderBy: { name: "asc" },
@@ -37,14 +37,12 @@ export default async function NewOrderPage() {
       />
 
       <Card className="p-6">
-        {customers.length === 0 || products.length === 0 ? (
-          <p className="text-sm text-ink-500">
-            Add at least one customer and one product before creating an order.
-          </p>
+        {products.length === 0 ? (
+          <p className="text-sm text-ink-500">Add at least one active product before creating an order.</p>
         ) : (
           <OrderForm
             mode="sale"
-            parties={customers.map((c) => ({ id: c.id, name: c.name }))}
+            parties={customers.map((c) => ({ id: c.id, name: c.shopName ? `${c.shopName} — ${c.name}` : c.name }))}
             salesmen={salesmen}
             nextNumber={nextNumber}
             products={products.map((p) => ({

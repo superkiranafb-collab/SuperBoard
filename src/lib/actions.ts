@@ -466,10 +466,13 @@ function parseDateOrNull(value: string) {
 }
 
 export async function createOrder(formData: FormData) {
-  const session=await getSession();if(!session)redirect("/login");
+  const session=await getSession();if(!session)redirect("/login");const requestId=str(formData,"requestId");let customerId=str(formData,"customerId");
+  if(str(formData,"customerMode")==="new"){
+    const {createSaleCustomer}=await import("@/lib/golden-grain/sale-customer");customerId=await createSaleCustomer({requestId,name:str(formData,"newCustomerName"),shopName:str(formData,"newCustomerShop"),phone:str(formData,"newCustomerPhone"),email:str(formData,"newCustomerEmail"),address:str(formData,"newCustomerAddress"),city:str(formData,"newCustomerCity"),state:str(formData,"newCustomerState"),gstin:str(formData,"newCustomerGstin")},session.id);revalidatePath("/customers");
+  }
   const {createNativeSale}=await import("@/lib/golden-grain/native-sale");
-  const {orderId}=await createNativeSale({requestId:str(formData,"requestId"),customerId:str(formData,"customerId"),salesmanId:str(formData,"salesmanId")||null,date:str(formData,"orderDate"),expectedDelivery:str(formData,"expectedDelivery")||null,status:str(formData,"status"),discount:num(formData,"discount"),tax:str(formData,"tax")===""?NaN:Number(formData.get("tax")),taxMode:str(formData,"taxMode"),paid:str(formData,"receivedAmount")===""?NaN:Number(formData.get("receivedAmount")),method:str(formData,"paymentMethod"),notes:str(formData,"notes"),items:JSON.parse(str(formData,"items")||"[]")},session.id);
-  for(const path of ["/sales","/invoices","/payments","/inventory","/dashboard","/finance","/golden-grain"])revalidatePath(path);
+  const {orderId}=await createNativeSale({requestId,customerId,salesmanId:str(formData,"salesmanId")||null,date:str(formData,"orderDate"),expectedDelivery:str(formData,"expectedDelivery")||null,status:str(formData,"status"),discount:num(formData,"discount"),tax:str(formData,"tax")===""?NaN:Number(formData.get("tax")),taxMode:str(formData,"taxMode"),paid:str(formData,"receivedAmount")===""?NaN:Number(formData.get("receivedAmount")),method:str(formData,"paymentMethod"),notes:str(formData,"notes"),items:JSON.parse(str(formData,"items")||"[]")},session.id);
+  for(const path of ["/sales","/invoices","/payments","/inventory","/dashboard","/finance","/golden-grain","/customers"])revalidatePath(path);
   redirect("/sales/"+orderId);
 }
 

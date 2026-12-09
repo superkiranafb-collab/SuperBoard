@@ -37,6 +37,7 @@ export default function OrderForm({
   const [taxMode,setTaxMode]=useState("exclusive");
   const [received,setReceived]=useState<number | "">("");
   const [requestId,setRequestId]=useState("");
+  const [customerMode,setCustomerMode]=useState<"existing"|"new">(mode==="sale"&&parties.length===0?"new":"existing");
   useEffect(()=>setRequestId(crypto.randomUUID()),[]);
   const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -76,7 +77,7 @@ export default function OrderForm({
 
   return (
     <form action={action} className="space-y-5">
-      <input type="hidden" name="requestId" value={requestId}/><input type="hidden" name="items" value={JSON.stringify(lines)} />
+      <input type="hidden" name="requestId" value={requestId}/><input type="hidden" name="customerMode" value={isSale?customerMode:"existing"}/><input type="hidden" name="items" value={JSON.stringify(lines)} />
 
       {/* ---------- Order header: # + status pill ---------- */}
       {isSale && (
@@ -100,16 +101,28 @@ export default function OrderForm({
 
       {/* ---------- Customer, salesman, dates ---------- */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <Field label={`${partyLabel} *`}>
-          <select name={partyField} required className={inputClass}>
-            <option value="">Select {partyLabel.toLowerCase()}…</option>
-            {parties.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <div className="space-y-2">
+          {(!isSale||customerMode==="existing") ? <Field label={`${partyLabel} *`}>
+            <select name={partyField} required className={inputClass} defaultValue="">
+              <option value="">Select {partyLabel.toLowerCase()}…</option>
+              {parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field> : <div className="rounded-2xl border border-brand-emerald/30 bg-brand-emerald/5 p-4 space-y-3">
+            <p className="text-sm font-bold text-ink-900">Add first-time customer</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Contact name *"><input name="newCustomerName" required maxLength={160} className={inputClass} placeholder="Customer / owner name" /></Field>
+              <Field label="Shop / business name *"><input name="newCustomerShop" required maxLength={200} className={inputClass} placeholder="Shop name" /></Field>
+              <Field label="Phone *"><input name="newCustomerPhone" required minLength={5} maxLength={40} className={inputClass} placeholder="Phone number" /></Field>
+              <Field label="Email"><input name="newCustomerEmail" type="email" maxLength={200} className={inputClass} placeholder="Optional email" /></Field>
+              <Field label="Address"><input name="newCustomerAddress" maxLength={500} className={inputClass} placeholder="Street / area" /></Field>
+              <Field label="City"><input name="newCustomerCity" maxLength={100} className={inputClass} /></Field>
+              <Field label="State"><input name="newCustomerState" maxLength={100} className={inputClass} /></Field>
+              <Field label="GSTIN"><input name="newCustomerGstin" maxLength={20} className={inputClass} /></Field>
+            </div>
+            <p className="text-xs text-ink-500">Saving this order also saves the customer in Customers for future orders.</p>
+          </div>}
+          {isSale && <button type="button" onClick={()=>setCustomerMode(customerMode==="existing"?"new":"existing")} className={btnSecondary+" text-xs"}>{customerMode==="existing"?"＋ Add first-time customer":"Choose an existing customer instead"}</button>}
+        </div>
 
         {isSale && (
           <Field label="Salesman">
