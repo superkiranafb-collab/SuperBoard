@@ -473,89 +473,11 @@ function parseDateOrNull(value: string) {
 }
 
 export async function createOrder(formData: FormData) {
-  await guard("sales");
-  const customerId = str(formData, "customerId");
-  const items = JSON.parse(str(formData, "items") || "[]") as LineItem[];
-  const discountPct = num(formData, "discount");
-  const taxPct = num(formData, "tax");
-  const notes = str(formData, "notes") || null;
-  const salesmanId = str(formData, "salesmanId") || null;
-  const expectedDelivery = parseDateOrNull(str(formData, "expectedDelivery"));
-  const orderDate = parseDateOrNull(str(formData, "orderDate")) || new Date();
-  const status = whitelist(str(formData, "status"), ORDER_STATUSES, "Pending");
-  const paymentStatus = whitelist(str(formData, "paymentStatus"), PAYMENT_STATUSES, "Unpaid");
-  const paymentMethod = whitelist(str(formData, "paymentMethod"), PAYMENT_METHODS, "") || null;
-
-  if (!customerId || items.length === 0) redirect("/sales/new");
-
-  // Validate stock
-  for (const it of items) {
-    const p = await db.product.findUnique({ where: { id: it.productId } });
-    if (!p || p.stock < it.qty) {
-      throw new Error(`Insufficient stock for ${p?.name || "item"}`);
-    }
-  }
-
-  const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0);
-  const discount = (subtotal * discountPct) / 100;
-  const tax = ((subtotal - discount) * taxPct) / 100;
-  const total = subtotal - discount + tax;
-
-  const orderCount = await db.order.count();
-  const invoiceCount = await db.invoice.count();
-  const orderNumber = nextNumber("SO", orderCount);
-  const invoiceNumber = nextNumber("INV", invoiceCount);
-
-  // NOTE: sequential writes instead of an interactive transaction.
-  // PGlite (local dev DB) multiplexes connections onto a single session,
-  // which breaks Prisma interactive transactions ("Connection closed").
-  // With real Postgres (Docker) you can safely wrap these in $transaction.
-  const order = await db.order.create({
-    data: {
-      number: orderNumber,
-      customerId,
-      salesmanId,
-      date: orderDate,
-      expectedDelivery,
-      status,
-      paymentStatus,
-      paymentMethod,
-      subtotal,
-      discount,
-      tax,
-      total,
-      notes,
-      items: {
-        create: items.map((i) => ({
-          productId: i.productId,
-          qty: i.qty,
-          price: i.price,
-          total: i.qty * i.price,
-        })),
-      },
-    },
-  });
-  for (const it of items) {
-    await db.product.update({
-      where: { id: it.productId },
-      data: { stock: { decrement: it.qty } },
-    });
-  }
-  await db.invoice.create({
-    data: {
-      number: invoiceNumber,
-      orderId: order.id,
-      customerId,
-      amount: total,
-      dueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000),
-    },
-  });
-
-  revalidatePath("/sales");
-  revalidatePath("/dashboard");
-  revalidatePath("/inventory");
-  revalidatePath("/finance");
-  redirect("/sales");
+  const session=await getSession();if(!session)redirect("/login");
+  const {createNativeSale}=await import("@/lib/golden-grain/native-sale");
+  const {orderId}=await createNativeSale({requestId:str(formData,"requestId"),customerId:str(formData,"customerId"),salesmanId:str(formData,"salesmanId")||null,date:str(formData,"orderDate"),expectedDelivery:str(formData,"expectedDelivery")||null,status:str(formData,"status"),discount:num(formData,"discount"),tax:str(formData,"tax")===""?NaN:Number(formData.get("tax")),taxMode:str(formData,"taxMode"),paid:str(formData,"receivedAmount")===""?NaN:Number(formData.get("receivedAmount")),method:str(formData,"paymentMethod"),notes:str(formData,"notes"),items:JSON.parse(str(formData,"items")||"[]")},session.id);
+  for(const path of ["/sales","/invoices","/payments","/inventory","/dashboard","/finance","/golden-grain"])revalidatePath(path);
+  redirect("/sales/"+orderId);
 }
 
 export async function updateOrderStatus(formData: FormData) {

@@ -53,6 +53,7 @@ export default async function NewOrderPage() {
               sku: p.sku,
               stock: p.stock,
               price: p.salePrice,
+              unit: p.unit,
             }))}
           />
         )}
