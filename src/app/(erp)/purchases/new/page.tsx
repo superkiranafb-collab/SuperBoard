@@ -16,8 +16,9 @@ export default async function NewPurchasePage() {
   const [suppliers, products] = await Promise.all([
     db.supplier.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, phone: true } }),
     db.product.findMany({
+      where:{active:true},
       orderBy: { name: "asc" },
-      select: { id: true, name: true, sku: true, unit: true, costPrice: true },
+      select: { id: true, name: true, sku: true, unit: true, costPrice: true, gstRate:true },
     }),
   ]);
 

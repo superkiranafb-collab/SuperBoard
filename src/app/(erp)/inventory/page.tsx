@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import Link from "next/link";
 import { Plus, Pencil, Search, Package } from "lucide-react";
 import { db } from "@/lib/db";
@@ -16,7 +17,7 @@ import {
   Field,
 } from "@/components/ui";
 import DeleteButton from "@/components/DeleteButton";
-import { deleteProduct, createCategory, deleteCategory } from "@/lib/actions";
+import { deleteProduct, createCategory, deleteCategory, adjustInventory } from "@/lib/actions";
 import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -29,7 +30,7 @@ export default async function InventoryPage({
 }: {
   searchParams: Promise<{ q?: string; category?: string; stock?: string }>;
 }) {
-  { const _session = await getSession(); if (!_session || !canAccess(_session.role, "inventory")) redirect("/dashboard"); }
+  const _session = await getSession(); if (!_session || !canAccess(_session.role, "inventory")) redirect("/dashboard");
   const { q, category, stock } = await searchParams;
 
   const where: Record<string, unknown> = {};
@@ -196,7 +197,18 @@ export default async function InventoryPage({
                           >
                             <Pencil size={14} />
                           </Link>
-                          <DeleteButton action={deleteProduct} id={p.id} label="Delete product" />
+                          { ["Admin","Manager","Inventory"].includes(_session.role) && <details className="relative">
+                            <summary className="list-none cursor-pointer rounded-lg bg-canvas px-2 py-1.5 text-xs font-bold">Adjust</summary>
+                            <form action={adjustInventory} className="absolute right-0 z-20 mt-2 w-64 space-y-2 rounded-xl border border-line bg-white p-3 shadow-xl">
+                              <input type="hidden" name="requestId" value={randomUUID()} /><input type="hidden" name="productId" value={p.id}/>
+                              <p className="text-xs font-bold">Current stock: {p.stock} {p.unit}</p>
+                              <input name="delta" type="number" step="1" required placeholder="Signed change (+/-)" className={inputClass}/>
+                              <select name="reason" required defaultValue="" className={inputClass}><option value="">Reason…</option>{["Count correction","Damage/write-off","Opening balance correction"].map(x=><option key={x}>{x}</option>)}</select>
+                              <input name="note" required minLength={3} maxLength={1000} placeholder="Explanation / reference" className={inputClass}/>
+                              <button type="submit" className={btnSecondary+" w-full justify-center"}>Post adjustment</button>
+                            </form>
+                          </details>}
+                          <DeleteButton action={deleteProduct} id={p.id} label="Archive product" />
                         </div>
                       </Td>
                     </tr>

@@ -13,9 +13,6 @@ import {
   NewButton,
 } from "@/components/ui";
 import CsvButton from "@/components/CsvButton";
-import DeleteButton from "@/components/DeleteButton";
-import { deletePayment } from "@/lib/actions";
-import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 
@@ -23,7 +20,9 @@ export const dynamic = "force-dynamic";
 
 export default async function PaymentsPage() {
   const _session = await getSession();
-  if (!_session || !canAccess(_session.role, "sales")) redirect("/dashboard");
+  if (!_session) redirect("/login");
+  const paymentActor = await db.user.findUnique({where:{id:_session.id}});
+  if (!paymentActor?.active || !["Admin","Manager","Accounts"].includes(paymentActor.role)) redirect("/dashboard");
 
   const payments = await db.payment.findMany({
     include: {
@@ -112,7 +111,7 @@ export default async function PaymentsPage() {
                 <Td className="font-bold">{formatCurrency(p.amount)}</Td>
                 <Td className="text-right">
                   <div className="flex justify-end">
-                    <DeleteButton action={deletePayment} id={p.id} label="Delete this payment" />
+                    <span className="text-xs text-ink-400" title="Posted receipts require an audited reversal, not deletion">Posted · protected</span>
                   </div>
                 </Td>
               </tr>

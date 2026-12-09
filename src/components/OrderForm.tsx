@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, PackageOpen, ShoppingCart, CalendarDays, Truck } from "lucide-react";
 import { createOrder, createPurchase } from "@/lib/actions";
 import { formatCurrency } from "@/lib/utils";
 import { Field, inputClass, btnPrimary, btnSecondary, StatusBadge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
-type ProductOpt = { id: string; name: string; sku: string; stock: number; price: number };
+type ProductOpt = { id: string; name: string; sku: string; stock: number; price: number; unit?: string };
 type PartyOpt = { id: string; name: string };
 type SalesmanOpt = { id: string; name: string; department: string };
 type Line = { productId: string; qty: number; price: number };
@@ -33,7 +33,11 @@ export default function OrderForm({
   const [lines, setLines] = useState<Line[]>([]);
   const [status, setStatus] = useState("Pending");
   const [discount, setDiscount] = useState(0);
-  const [tax, setTax] = useState(18);
+  const [tax, setTax] = useState<number | "">("");
+  const [taxMode,setTaxMode]=useState("exclusive");
+  const [received,setReceived]=useState<number | "">("");
+  const [requestId,setRequestId]=useState("");
+  useEffect(()=>setRequestId(crypto.randomUUID()),[]);
   const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const subtotal = useMemo(
@@ -41,8 +45,11 @@ export default function OrderForm({
     [lines]
   );
   const discountAmt = (subtotal * discount) / 100;
-  const taxAmt = ((subtotal - discountAmt) * tax) / 100;
-  const total = subtotal - discountAmt + taxAmt;
+  const rounded=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
+  const totals=lines.map(l=>{const amount=rounded(l.qty*l.price*(1-discount/100));const net=taxMode==="inclusive"?rounded(amount/(1+Number(tax)/100)):amount;const taxValue=taxMode==="none"?0:taxMode==="inclusive"?rounded(amount-net):rounded(net*Number(tax)/100);return {net,taxValue};});
+  const net=rounded(totals.reduce((sum,l)=>sum+l.net,0));
+  const taxAmt=rounded(totals.reduce((sum,l)=>sum+l.taxValue,0));
+  const total=rounded(net+taxAmt);
 
   function updateLine(i: number, patch: Partial<Line>) {
     setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -55,7 +62,7 @@ export default function OrderForm({
     const p = products[0];
     setLines((prev) => [
       ...prev,
-      { productId: p?.id || "", qty: 1, price: p?.price || 0 },
+      { productId: p?.id || "", qty: 0, price: p?.price || 0 },
     ]);
   }
   function removeLine(i: number) {
@@ -69,7 +76,7 @@ export default function OrderForm({
 
   return (
     <form action={action} className="space-y-5">
-      <input type="hidden" name="items" value={JSON.stringify(lines)} />
+      <input type="hidden" name="requestId" value={requestId}/><input type="hidden" name="items" value={JSON.stringify(lines)} />
 
       {/* ---------- Order header: # + status pill ---------- */}
       {isSale && (
@@ -191,7 +198,7 @@ export default function OrderForm({
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.sku}) · stock {p.stock}
+                      {p.name} ({p.sku}) · stock {p.stock} {p.unit || "units"}
                     </option>
                   ))}
                 </select>
@@ -199,7 +206,7 @@ export default function OrderForm({
                   type="number"
                   min="1"
                   value={line.qty}
-                  onChange={(e) => updateLine(i, { qty: Math.max(1, Number(e.target.value) || 1) })}
+                  onChange={(e) => updateLine(i, { qty: Math.max(0, Number(e.target.value) || 0) })}
                   className={inputClass}
                 />
                 <input
@@ -237,20 +244,17 @@ export default function OrderForm({
               onChange={(e) => setStatus(e.target.value)}
               className={inputClass}
             >
-              {ORDER_STATUSES.map((s) => (
+              {ORDER_STATUSES.filter(s=>s!=="Cancelled").map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </select>
           </Field>
           <Field label="Payment Status">
-            <select name="paymentStatus" defaultValue="Unpaid" className={inputClass}>
-              {PAYMENT_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+            <input readOnly value={Number(received)>=total&&total>0?"Paid":Number(received)>0?"Partial":"Unpaid"} className={inputClass}/>
+            <p className="mt-1 text-xs">Calculated from the recorded received amount.</p>
           </Field>
           <Field label="Payment Method">
-            <select name="paymentMethod" defaultValue="" className={inputClass}>
+            <select name="paymentMethod" required defaultValue="" className={inputClass}>
               <option value="">Select method…</option>
               {PAYMENT_METHODS.map((m) => (
                 <option key={m}>{m}</option>
@@ -275,14 +279,16 @@ export default function OrderForm({
                 className={inputClass}
               />
             </Field>
-            <Field label="Tax % (GST)">
+            <Field label="Tax treatment"><select name="taxMode" value={taxMode} onChange={e=>{setTaxMode(e.target.value);if(e.target.value==='none')setTax(0)}} className={inputClass}><option value="exclusive">GST extra (exclusive)</option><option value="inclusive">GST included (inclusive)</option><option value="none">Non-tax invoice</option></select></Field>
+            <Field label="Received amount (₹)"><input name="receivedAmount" type="number" min="0" max={total.toFixed(2)} step="0.01" required value={received} onChange={e=>setReceived(e.target.value===''?'':Number(e.target.value))} className={inputClass} placeholder="Enter 0 for credit"/></Field>
+            <Field label="Tax % (GST) — confirm product master rate">
               <input
                 type="number"
                 name="tax"
                 min="0"
                 step="0.5"
                 value={tax}
-                onChange={(e) => setTax(Number(e.target.value) || 0)}
+                required placeholder="Select the verified rate" max="40" onChange={(e) => setTax(e.target.value===''?'':Number(e.target.value))}
                 className={inputClass}
               />
             </Field>
@@ -326,7 +332,7 @@ export default function OrderForm({
         </a>
         <button
           type="submit"
-          disabled={lines.length === 0}
+          disabled={lines.length === 0 || (isSale && !requestId)}
           className={cn(btnPrimary, "mt-4 disabled:opacity-50 disabled:cursor-not-allowed")}
         >
           {isSale ? "Create Order" : "Create Purchase Order"}

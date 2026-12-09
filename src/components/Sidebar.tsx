@@ -75,6 +75,7 @@ export default function Sidebar({
 
   const menu: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+    ...(["Admin", "Manager", "Accounts"].includes(role) ? [{ href: "/golden-grain", label: "Golden Grain Ledger", icon: Banknote }] : []),
     ...(can("crm") || can("sales") || can("inventory") || can("purchases") || can("manufacturing") || can("employees") || can("finance") ? [{ href: "/imports", label: "Import Data", icon: Upload }] : []),
   ];
 

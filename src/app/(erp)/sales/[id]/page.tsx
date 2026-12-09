@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
@@ -17,7 +18,7 @@ import {
 } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import DeleteButton from "@/components/DeleteButton";
-import { updateOrderStatus, deleteOrder, recordPayment } from "@/lib/actions";
+import { updateOrderStatus, recordPayment } from "@/lib/actions";
 import { canAccess } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -205,11 +206,16 @@ export default async function OrderDetailPage({
               </div>
               {order.invoice.status !== "Paid" && (
                 <form action={recordPayment} className="flex gap-2">
+                <input type="hidden" name="requestId" value={randomUUID()} />
+                  <select name="method" required aria-label="Collection method" className="rounded-lg border border-slate-200 px-2 text-sm">
+                    <option value="">Method…</option>
+                    {["Cash", "UPI", "Bank Transfer", "Cheque"].map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
                   <input type="hidden" name="invoiceId" value={order.invoice.id} />
                   <input
                     name="amount"
                     type="number"
-                    min="1"
+                    min="0.01"
                     step="0.01"
                     required
                     placeholder="Amount received (₹)"
@@ -239,18 +245,7 @@ export default async function OrderDetailPage({
                 Update
               </button>
             </form>
-            <p className="text-xs text-ink-500 mt-2">
-              Cancelling an order restores its stock.
-            </p>
-          </Card>
-
-          {/* Danger zone */}
-          <Card className="p-5 border-brand-rose/20">
-            <h2 className="font-bold text-brand-rose mb-2">Danger zone</h2>
-            <p className="text-xs text-ink-500 mb-3">
-              Deleting restores stock and removes the order permanently.
-            </p>
-            <DeleteButton action={deleteOrder} id={order.id} label="Delete order" />
+            <p className="text-xs text-ink-500 mt-2">Cancellation restores stock only for eligible unpaid, undispatched orders. Later statuses require a delivery challan; orders remain in the audit history.</p>
           </Card>
 
           {/* Company footer for print */}

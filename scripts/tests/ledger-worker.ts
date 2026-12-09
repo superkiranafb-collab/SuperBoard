@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {db} from '../../src/lib/db';import {runDeliveryWorker,type QueueSource,type QueueJob} from '../../src/lib/ledger-sync/worker';import {externalKey} from '../../src/lib/ledger-sync/validation';
+async function main(){assert(process.env.DATABASE_URL?.includes('127.0.0.1:5440'));process.env.LEDGER_BRIDGE_INTAKE_ENABLED='true';process.env.LEDGER_FINANCIAL_POSTING_ENABLED='true';process.env.LEDGER_CUTOVER_DATE='2026-01-01';
+ const owner=randomUUID(),revoked=randomUUID(),emp=await db.employee.create({data:{name:'ISOLATED worker',department:'Sales',role:'Staff',salary:0}}),p=await db.product.create({data:{name:'ISOLATED '+randomUUID(),sku:randomUUID(),stock:10,costPrice:10,salePrice:105,gstRate:5}}),c=await db.customer.create({data:{name:'ISOLATED '+randomUUID(),assignedSalesmanId:emp.id}});
+ for(const [kind,key,id,config] of [['identity',owner,emp.id,{}],['product',externalKey(p.name,'pkt'),p.id,{unitFactor:1}],['customer',externalKey(c.name),c.id,{}]] as const)await db.ledgerMapping.create({data:{kind,externalKey:key,targetId:id,config}});
+ const entry_id=randomUUID(),snapshot={entry_date:'2026-01-10',type:'S',item:p.name,category:'Atta',qty:1,unit:'pkt',rate:105,amount:105,paid:0,party:c.name,invoice:'',created_by:owner,tax_mode:'inclusive',gst_rate:5,payment_method:'Cash'};
+ const sale:QueueJob={id:randomUUID(),owner_id:owner,created_at:new Date().toISOString(),entry_id,revision:1,historical:false,operation:'upsert',entry_snapshot:snapshot};const named={...sale,id:randomUUID(),entry_id:randomUUID(),entry_snapshot:{...snapshot,entry_date:'2026-01-11',invoice:'NAMED-'+randomUUID()}};const denied={...sale,id:randomUUID(),owner_id:revoked};const payment:QueueJob={id:randomUUID(),owner_id:owner,created_at:new Date().toISOString(),entry_id,amount:10,method:'Cash'};
+ const acks=new Set<string>();const source:QueueSource={approved:async uid=>uid===owner,page:async q=>q==='superboard_outbox'?[sale,named,denied]:q==='superboard_collection_queue'?[payment]:[],ack:async(_q,j)=>{acks.add(j.id);}};
+ const first=await runDeliveryWorker(source);assert.equal(first.failed,1);assert(acks.has(sale.id));assert(acks.has(named.id));assert(acks.has(payment.id));assert(!acks.has(denied.id));
+ await runDeliveryWorker(source);assert.equal((await db.product.findUniqueOrThrow({where:{id:p.id}})).stock,9);const ev=await db.ledgerEvent.findUniqueOrThrow({where:{externalId:entry_id}});assert.equal((await db.invoice.findUniqueOrThrow({where:{orderId:ev.linkedOrderId!}})).paidAmount,10);assert.equal((await db.ledgerEvent.findUniqueOrThrow({where:{externalId:named.entry_id}})).state,'review');assert.equal(await db.ledgerDeliveryIssue.count({where:{jobId:denied.id,resolved:false}}),1);
+
+ const closure:QueueJob={id:randomUUID(),owner_id:owner,created_at:new Date().toISOString(),lines:[{externalId:named.entry_id!,revision:1}]};
+ const stale={...closure,id:randomUUID(),lines:[{externalId:named.entry_id!,revision:2}]};
+ const closeSource:QueueSource={...source,page:async q=>q==='superboard_invoice_queue'?[closure,stale]:[]};
+ const closed=await runDeliveryWorker(closeSource);assert.equal(closed.posted,1);assert.equal(closed.failed,1);assert(acks.has(closure.id));assert(!acks.has(stale.id));
+ assert.equal((await db.product.findUniqueOrThrow({where:{id:p.id}})).stock,8);
+ await runDeliveryWorker(closeSource);assert.equal((await db.product.findUniqueOrThrow({where:{id:p.id}})).stock,8);
+ console.log('PASS background invoice closure: exact revision, explicit finalisation while app closed, stale closure rejected, acknowledgement replay without stock duplication');
+ await db.employee.update({where:{id:emp.id},data:{active:false}});assert.equal((await runDeliveryWorker(source)).failed,4);
+ console.log('PASS background worker: fresh approval/employee checks, sale + payment while app closed, named-invoice review acknowledgement, revoked-owner quarantine, durable errors, replay without duplicate stock/collection');
+}main().finally(()=>db.$disconnect()).catch(e=>{console.error(e);process.exit(1)});

@@ -293,3 +293,31 @@ Feedback: "qty and count is not same so make blank i will put it by myself, also
 - Shared Card/StatCard and standalone rounded-panel styles cover module surfaces. Existing Uiverse button animation remains as previously requested; no business logic/data changed.
 - Production build passed; read-only browser checks passed on dashboard and all 18 module routes plus Imports, mobile390px and dialog close, zero page errors. Empty pipeline has no lead cards; rendered lead cards explicitly use reference class.
 - Screenshot /home/user/deliverables/reference-cards-dashboard.png. Deployment still blocked by rejected credential; do not retry it.
+
+## Golden Grain integration foundation — isolated, NOT LIVE
+- Added mapping models, revisioned intake, Supabase bearer+approval verification,
+  assigned-customer catalog, admin mapping/history reconciliation UI at
+  /integrations/ledger, and additive SQL setup under docs/ledger-sync.
+- Default disabled; no financial posting endpoints. Does NOT yet implement
+  automatic confirmed sales, full reverse sync, grouped-history posting or tax UI.
+- Counterpart Golden Grain branch adds transactional Supabase outbox, own-row RLS,
+  historical capture, retry/ack delivery, and status panel. Production SQL NOT run.
+- Passed both builds (SuperBoard retry after resource contention; stopping test DB
+  freed build memory), TypeScript both repos, mobile17tests, service idempotency/
+  permission/race tests, actual SQL RLS/outbox tests, HTTP RBAC/CSRF tests, admin
+  screen desktop/mobile. Only isolated DB port5440 and in-memory DB were written.
+- First simultaneous Next build SIGKILL; serial retry succeeded. HTTP initial
+  alert-count assertion hit empty route announcer; alert text assertion passed.
+- See docs/ledger-sync/README.md for exact remaining activation gates.
+
+## Posting extension (still staged; not full two-way sync)
+- Added feature-gated atomic single-line confirmed sales/invoices/initial payment/
+  stock posting; PostgreSQL one-statement writes, no interactive transaction.
+- Isolated tests: concurrent replay exactly once, GST split, shortage no-op,
+  injected invoice failure rolls everything back, SuperBoard-wins conflict audit.
+- Added grouped history linking with unique claim, group SKU/collection matching,
+  and sticky historical flags. Group test linked2rows with zero stock effect.
+- Mobile adds GST input modes with gross-ledger normalization, mapped selectors,
+  retry continuation and read-only canonical server sales view.
+- Remaining: purchase/amendment/ongoing payment workflows, unmapped old documents,
+  canonical aggregate replacement, always-on server delivery; production disabled.

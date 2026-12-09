@@ -309,6 +309,8 @@ model PurchaseOrder {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
   items            PurchaseItem[]
+  paidAmount       Float          @default(0)
+  payments         PurchasePayment[]
 }
 
 model PurchaseItem {
@@ -639,4 +641,138 @@ model ImportEntry {
   result String?
   updatedAt DateTime @updatedAt
   @@unique([batchId,line])
+}
+
+// Golden Grain bridge: no financial side effects during reconciliation.
+model LedgerMapping {
+  id String @id @default(cuid())
+  kind String
+  externalKey String
+  targetId String
+  config Json
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt
+  @@unique([kind, externalKey])
+}
+model LedgerEvent {
+  id String @id @default(cuid())
+  externalId String @unique
+  ownerId String
+  revision Int
+  digest String
+  payload Json
+  historical Boolean @default(false)
+  state String @default("review")
+  issues Json
+  candidateIds Json
+  linkedOrderId String?
+  linkedPurchaseId String?
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([ownerId, state])
+  @@index([linkedOrderId])
+  @@index([linkedPurchaseId])
+}
+
+model LedgerConflict {
+ id String @id @default(cuid())
+ externalId String
+ ownerId String
+ revision Int
+ digest String
+ payload Json
+ resolution String @default("superboard_wins")
+ createdAt DateTime @default(now())
+ @@unique([externalId,revision,digest])
+ @@index([ownerId,createdAt])
+}
+
+model LedgerHistoryClaim {
+ orderId String @id
+ eventIds Json
+ reviewedBy String
+ reason String
+ createdAt DateTime @default(now())
+}
+
+// Supplier disbursements are distinct from customer collections.
+model PurchasePayment {
+  id String @id @default(cuid())
+  number String @unique
+  purchaseId String
+  purchase PurchaseOrder @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  amount Float
+  method String
+  reference String?
+  notes String?
+  date DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([purchaseId])
+}
+
+model LedgerPurchaseHistoryClaim {
+  purchaseId String @id
+  eventIds Json
+  reviewedBy String
+  reason String
+  createdAt DateTime @default(now())
+}
+
+// Cross-event invoice identity. Multiple mobile rows for one invoice require review,
+// never separate automatic financial postings.
+model LedgerDocumentClaim {
+  key String @id
+  eventId String
+  documentId String
+  createdAt DateTime @default(now())
+}
+
+// Full-document reversal audit. Source documents and original payments are retained.
+model LedgerReversal {
+  id String @id @default(cuid())
+  requestId String @unique
+  sourceType String
+  sourceId String
+  fingerprint String
+  reason String
+  reviewedBy String
+  refundedAmount Float
+  snapshot Json
+  createdAt DateTime @default(now())
+  @@unique([sourceType, sourceId])
+}
+
+model LedgerDeliveryIssue {
+  id String @id
+  ownerId String
+  queue String
+  jobId String
+  message String
+  attempts Int @default(1)
+  resolved Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  @@index([resolved, updatedAt])
+}
+
+model LedgerWorkerCursor {
+  queue String @id
+  createdAt DateTime?
+  jobId String?
+  updatedAt DateTime @updatedAt
+}
+
+model LedgerAmendment {
+  id String @id @default(cuid())
+  requestId String @unique
+  sourceType String
+  sourceId String
+  fingerprint String
+  reason String
+  reviewedBy String
+  snapshot Json
+  replacement Json
+  createdAt DateTime @default(now())
+  @@index([sourceType, sourceId])
 }

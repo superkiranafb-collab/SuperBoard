@@ -128,35 +128,5 @@ export async function deleteLeadActivity(formData: FormData) {
 
 /** One-click conversion: lead → real Customer record. */
 export async function convertLead(formData: FormData) {
-  await sessionWithAccess();
-  const id = str(formData, "id");
-  const lead = await db.lead.findUnique({ where: { id } });
-  if (!lead) return;
-
-  const customer = await db.customer.create({
-    data: {
-      name: lead.company?.trim() ? lead.company : lead.name,
-      email: lead.email,
-      phone: lead.phone,
-      address: null,
-      city: null,
-      gstin: null,
-    },
-  });
-
-  await db.lead.update({
-    where: { id },
-    data: { status: "Won", convertedAt: new Date(), customerId: customer.id },
-  });
-  await db.leadActivity.create({
-    data: {
-      leadId: id,
-      kind: "Note",
-      note: `Converted to customer "${customer.name}".`,
-    },
-  });
-
-  revalidatePath("/leads");
-  revalidatePath("/customers");
-  redirect("/customers");
+  const session=await sessionWithAccess();const id=str(formData,'id');const {convertNativeLead}=await import('@/lib/golden-grain/native-crm');const customerId=await convertNativeLead(id,session.id);revalidatePath('/leads');revalidatePath(`/leads/${id}`);revalidatePath('/customers');redirect(`/customers/${customerId}`);
 }
