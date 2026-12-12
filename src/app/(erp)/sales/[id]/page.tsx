@@ -205,7 +205,7 @@ export default async function OrderDetailPage({
                 </p>
               </div>
               {order.invoice.status !== "Paid" && (
-                <form action={recordPayment} className="flex gap-2">
+                <form action={recordPayment} className="flex flex-col sm:flex-row gap-2">
                 <input type="hidden" name="requestId" value={randomUUID()} />
                   <select name="method" required aria-label="Collection method" className="rounded-lg border border-slate-200 px-2 text-sm">
                     <option value="">Method…</option>

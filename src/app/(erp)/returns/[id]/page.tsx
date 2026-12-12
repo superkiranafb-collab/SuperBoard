@@ -92,7 +92,7 @@ export default async function ReturnDetailPage({
         <div className="space-y-4">
           <Card className="p-5">
             <h2 className="font-bold text-ink-900 flex items-center gap-2"><Undo2 size={16} /> Workflow</h2>
-            <form action={setReturnStatus} className="mt-3 flex gap-2">
+            <form action={setReturnStatus} className="mt-3 flex flex-col sm:flex-row gap-2">
               <input type="hidden" name="id" value={ret.id} />
               <select name="status" defaultValue={ret.status} className="flex-1 rounded-xl border border-line bg-canvas px-3 py-2.5 text-sm">
                 {["Received", "Rejected"].map((st) => (

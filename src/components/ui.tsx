@@ -1,6 +1,7 @@
 /* From Uiverse.io by xueyuantan - https://uiverse.io/xueyuantan/rotten-pig-19
 MIT License, Copyright (c) xueyuantan (????) */
 import ImportShortcut from "@/components/ImportShortcut";
+import { cloneElement, isValidElement, useId, type ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 /* ------------------------------ Form controls ----------------------------- */
 
 export const inputClass =
-  "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/15 transition placeholder:text-ink-400";
+  "w-full min-w-0 rounded-xl border border-line bg-white px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/15 transition placeholder:text-ink-400";
 
 export const labelClass =
   "block text-[11px] font-bold text-ink-500 mb-1.5 uppercase tracking-wider";
@@ -32,10 +33,15 @@ export function Field({
   children: React.ReactNode;
   className?: string;
 }) {
+  const controlId = useId();
+  const nativeControl = isValidElement(children) && ["input", "select", "textarea"].includes(children.type as string);
+  const control = nativeControl
+    ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
+    : children;
   return (
     <div className={className}>
-      <label className={labelClass}>{label}</label>
-      {children}
+      <label className={labelClass} htmlFor={nativeControl ? controlId : undefined}>{label}</label>
+      {control}
     </div>
   );
 }
@@ -123,15 +129,15 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-      <div>
+    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between gap-3 sm:gap-4 mb-5 sm:mb-6 min-w-0">
+      <div className="min-w-0">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h1 className="text-[26px] leading-8 font-extrabold tracking-tight text-ink-900 mt-1">
+        <h1 className="text-2xl sm:text-[26px] leading-8 font-extrabold tracking-tight text-ink-900 mt-1 break-words">
           {title}
         </h1>
         {subtitle && <p className="text-sm text-ink-500 mt-1">{subtitle}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2"><ImportShortcut />{action}</div>
+      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto [&>*]:max-w-full"><ImportShortcut />{action}</div>
     </div>
   );
 }
@@ -317,7 +323,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function TableWrap({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]" role="group" aria-label="Scrollable data table" tabIndex={0}>
       <table className="w-full text-sm">{children}</table>
     </div>
   );

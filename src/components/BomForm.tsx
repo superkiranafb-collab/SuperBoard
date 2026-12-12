@@ -79,8 +79,8 @@ export default function BomForm({
         </Field>
       </div>
 
-      <div className="rounded-2xl border border-slate-100 overflow-hidden">
-        <div className="grid grid-cols-[1fr_110px_100px_110px_40px] gap-2 px-4 py-3 bg-canvas text-[11px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="rounded-2xl border border-slate-100 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]" role="region" aria-label="Editable bill of materials; swipe horizontally on small screens" tabIndex={0}>
+        <div className="grid min-w-[400px] grid-cols-[1fr_110px_100px_110px_40px] gap-2 px-4 py-3 bg-canvas text-[11px] font-bold uppercase tracking-wider text-ink-500">
           <span>Component (raw material)</span>
           <span>Qty / unit</span>
           <span>Scrap %</span>
@@ -90,7 +90,7 @@ export default function BomForm({
         {lines.map((line, i) => (
           <div
             key={i}
-            className="grid grid-cols-[1fr_110px_100px_110px_40px] gap-2 px-4 py-2.5 border-t border-slate-50 items-center"
+            className="grid min-w-[400px] grid-cols-[1fr_110px_100px_110px_40px] gap-2 px-4 py-2.5 border-t border-slate-50 items-center"
           >
             <select
               value={line.productId}
