@@ -151,6 +151,44 @@ body .erp-reference-card:is(.erp-accent-card, .erp-summary-card) {
   }
 }
 
+/* Mobile ergonomics: safe-area insets, stable viewport heights, and finger-sized controls. */
+@media (max-width: 1279px) {
+  .erp-main { overflow-x: clip; }
+}
+@supports (padding: max(0px)) {
+  @media (max-width: 1023px) {
+    .erp-sidebar {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
+  @media (max-width: 640px) {
+    .erp-topbar {
+      min-height: calc(64px + env(safe-area-inset-top));
+      height: auto;
+      padding-top: env(safe-area-inset-top);
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+    .erp-main {
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+    body :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+      font-size: 16px;
+    }
+  }
+}
+@media (pointer: coarse) {
+  body :is(button, [role="button"]) {
+    min-height: 40px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+}
+
 /* White page frames, drawers, and dialog surfaces; retain semantic status colors,
    interactive button fills, map tiles, and dimmed dialog backdrops. */
 body :is(main, header, footer, aside, [role="dialog"]) {

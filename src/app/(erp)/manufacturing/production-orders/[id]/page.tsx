@@ -128,7 +128,8 @@ export default async function ProductionOrderDetailPage({
       )}
 
       {/* Stage pipeline */}
-      <Card className="p-5 mb-4 overflow-x-auto">
+      <Card className="p-3 sm:p-5 mb-4">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]" role="group" aria-label="Production stages; scroll horizontally on small screens" tabIndex={0}>
         <ol className="flex items-center min-w-[760px]">
           {PRODUCTION_STAGES.map((stage, i) => {
             const done = i < stageIdx || isDone;
@@ -164,6 +165,7 @@ export default async function ProductionOrderDetailPage({
             );
           })}
         </ol>
+        </div>
       </Card>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">

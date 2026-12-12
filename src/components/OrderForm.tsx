@@ -160,8 +160,8 @@ export default function OrderForm({
       </div>
 
       {/* ---------- Items ---------- */}
-      <div className="rounded-2xl border border-slate-100 overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-canvas">
+      <div className="rounded-2xl border border-slate-100 overflow-hidden" role="group" aria-label="Editable order items">
+        <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-3 bg-canvas">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink-500">
             Order Items
           </p>
@@ -192,7 +192,38 @@ export default function OrderForm({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-[1fr_90px_110px_110px_40px] gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-ink-400 border-b border-slate-50">
+            <div className="sm:hidden divide-y divide-slate-100">
+              {lines.map((line, i) => (
+                <section key={`mobile-${i}`} className="p-3 space-y-3">
+                  <Field label="Product" className="min-w-0">
+                    <select value={line.productId} onChange={(e) => onProductChange(i, e.target.value)} className={inputClass}>
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.sku}) · stock {p.stock} {p.unit || "units"}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Quantity">
+                      <input type="number" min="1" value={line.qty} onChange={(e) => updateLine(i, { qty: Math.max(0, Number(e.target.value) || 0) })} className={inputClass} />
+                    </Field>
+                    <Field label="Price / unit">
+                      <input type="number" min="0" step="0.01" value={line.price} onChange={(e) => updateLine(i, { price: Number(e.target.value) || 0 })} className={inputClass} />
+                    </Field>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-3 py-2.5">
+                    <span className="text-xs font-semibold text-ink-500">Line amount</span>
+                    <strong className="text-sm tabular-nums">{formatCurrency(line.qty * line.price)}</strong>
+                  </div>
+                  <button type="button" onClick={() => removeLine(i)} className="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-brand-rose" aria-label={`Remove item ${i + 1}`}>
+                    <Trash2 size={15} className="mr-2 inline" />Remove item
+                  </button>
+                </section>
+              ))}
+            </div>
+            <div className="hidden sm:block">
+            <div className="grid min-w-[390px] grid-cols-[1fr_90px_110px_110px_40px] gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-ink-400 border-b border-slate-50">
               <span>Product</span>
               <span>Qty</span>
               <span>Price</span>
@@ -202,7 +233,7 @@ export default function OrderForm({
             {lines.map((line, i) => (
               <div
                 key={i}
-                className="grid grid-cols-[1fr_90px_110px_110px_40px] gap-2 px-4 py-2.5 border-t border-slate-50 items-center"
+                className="grid min-w-[390px] grid-cols-[1fr_90px_110px_110px_40px] gap-2 px-4 py-2.5 border-t border-slate-50 items-center"
               >
                 <select
                   value={line.productId}
@@ -243,6 +274,7 @@ export default function OrderForm({
                 </button>
               </div>
             ))}
+            </div>
           </>
         )}
       </div>

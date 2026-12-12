@@ -1,11 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f44810",
+};
 
 export const metadata: Metadata = {
   title: "SuperGate ERP — Business Management Suite",
   applicationName: "SuperGate",
-  icons: { icon: "/icon.png", apple: "/apple-icon.png" },
+  icons: { icon: "/icon.png", apple: "/apple-touch-icon.png" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "SuperGate", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
   description:
     "SuperGate ERP: inventory, sales, purchases, HR, finance and reports in one place.",
 };

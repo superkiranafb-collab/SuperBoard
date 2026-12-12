@@ -33,45 +33,45 @@ export default function LeadKanban({
   const [board, setBoard] = useState(initialLeads);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [moveError, setMoveError] = useState("");
+
+  function moveLeadTo(leadId: string, status: string) {
+    const source = Object.keys(board).find((key) => board[key]?.some((lead) => lead.id === leadId));
+    const moving = source ? board[source]?.find((lead) => lead.id === leadId) : undefined;
+    if (!source || !moving || source === status) return;
+    setMoveError("");
+    setBoard((prev) => ({
+      ...prev,
+      [source]: (prev[source] || []).filter((lead) => lead.id !== leadId),
+      [status]: [moving, ...(prev[status] || [])],
+    }));
+    startTransition(async () => {
+      try {
+        await moveLead(leadId, status);
+      } catch (err) {
+        setBoard((prev) => ({
+          ...prev,
+          [status]: (prev[status] || []).filter((lead) => lead.id !== leadId),
+          [source]: [moving, ...(prev[source] || [])],
+        }));
+        setMoveError(err instanceof Error ? err.message : "Could not update this lead stage. Try again.");
+      }
+    });
+  }
 
   function onDrop(status: string) {
     return (e: React.DragEvent) => {
       e.preventDefault();
       setDragOver(null);
       const leadId = e.dataTransfer.getData("text/lead-id");
-      if (!leadId) return;
-
-      // Locate the card and optimistically move it
-      setBoard((prev) => {
-        const next: Record<string, PipelineLead[]> = {};
-        let moving: PipelineLead | undefined;
-        for (const col of Object.keys(prev)) {
-          next[col] = prev[col].filter((l) => {
-            if (l.id === leadId) {
-              moving = l;
-              return false;
-            }
-            return true;
-          });
-        }
-        if (moving) {
-          next[status] = [moving, ...(next[status] || [])];
-        }
-        return next;
-      });
-
-      startTransition(async () => {
-        try {
-          await moveLead(leadId, status);
-        } catch (err) {
-          console.error(err);
-        }
-      });
+      if (leadId) moveLeadTo(leadId, status);
     };
   }
 
   return (
-    <div className={cn("flex gap-3 overflow-x-auto pb-4", isPending && "opacity-90")}>
+    <div className="space-y-2">
+      {moveError && <p role="alert" className="rounded-xl border border-pastel-red bg-pastel-red/40 px-3 py-2 text-sm text-pastel-red-ink">{moveError}</p>}
+      <div className={cn("flex gap-3 overflow-x-auto pb-4 overscroll-x-contain [-webkit-overflow-scrolling:touch]", isPending && "opacity-90")}>
       {COLUMNS.map((col) => (
         <div
           key={col.key}
@@ -98,7 +98,7 @@ export default function LeadKanban({
             {(board[col.key] || []).map((lead) => (
               <div
                 key={lead.id}
-                draggable
+                draggable={!isPending}
                 onDragStart={(e) => e.dataTransfer.setData("text/lead-id", lead.id)}
                 className="erp-reference-card bg-white rounded-xl border border-line shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-ink-300 transition"
               >
@@ -126,6 +126,18 @@ export default function LeadKanban({
                     </a>
                   )}
                 </div>
+                <label className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-[10px] font-semibold text-ink-500 xl:hidden">
+                  Move to
+                  <select
+                    value={col.key}
+                    disabled={isPending}
+                    aria-label={`Move ${lead.name} to stage`}
+                    onChange={(event) => moveLeadTo(lead.id, event.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-line bg-white px-2 py-2 text-sm"
+                  >
+                    {COLUMNS.map((stage) => <option key={stage.key} value={stage.key}>{stage.label}</option>)}
+                  </select>
+                </label>
               </div>
             ))}
             {(board[col.key] || []).length === 0 && (
@@ -136,6 +148,7 @@ export default function LeadKanban({
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }

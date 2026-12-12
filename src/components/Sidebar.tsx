@@ -3,6 +3,7 @@
 import RecordImage from "@/components/RecordImage";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import {
   LayoutGrid,
   ShoppingCart,
@@ -69,6 +70,41 @@ export default function Sidebar({
   activeStaff: number;
 }) {
   const pathname = usePathname();
+  const asideRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    const focusable = () => Array.from(asideRef.current?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    ) ?? []).filter((element) => element.getClientRects().length > 0);
+    focusable().find((element) => element.getAttribute("aria-label") === "Close menu")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const elements = focusable();
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [open, onClose]);
 
   const role = user.role;
   const can = (mod: Module) => canAccess(role, mod);
@@ -204,8 +240,12 @@ export default function Sidebar({
       )}
 
       <aside
+        ref={asideRef}
+        role={open ? "dialog" : undefined}
+        aria-modal={open ? true : undefined}
+        aria-label={open ? "Main navigation" : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 w-[268px] bg-white border-r border-line flex flex-col transition-transform duration-200 lg:translate-x-0",
+          "erp-sidebar fixed inset-y-0 left-0 z-40 w-[min(268px,calc(100vw_-_2rem))] max-h-[100dvh] bg-white border-r border-line flex flex-col transition-transform duration-200 lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >

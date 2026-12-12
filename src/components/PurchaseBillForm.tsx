@@ -307,7 +307,77 @@ export default function PurchaseBillForm({
           <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-ink-400 flex items-center gap-2"><Rows3 size={12} /> Items <span className="normal-case font-bold text-ink-500">({lines.length})</span></p>
           <p className="text-[11px] font-bold text-ink-500">Qty total: <span className="text-ink-900">{totalQty}</span></p>
         </div>
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-3 xl:hidden">
+          {lines.map((line, index) => {
+            const calc = lineCalc[index];
+            return (
+              <section key={index} className="rounded-xl border border-line bg-white p-3 space-y-3">
+                <div className="flex items-start gap-2">
+                  <Field label={`Item ${index + 1} *`} className="min-w-0 flex-1">
+                    <select value={line.productId} onChange={(event) => onProductChange(index, event.target.value)} className={inputClass} required>
+                      {products.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>)}
+                    </select>
+                  </Field>
+                  <button type="button" onClick={() => removeLine(index)} disabled={lines.length === 1} className="mt-5 min-h-11 min-w-11 rounded-xl border border-line text-brand-rose disabled:opacity-30" aria-label={`Remove item ${index + 1}`}>
+                    <Trash2 size={16} className="mx-auto" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Quantity *">
+                    <input type="number" min="1" required value={line.qty} onChange={(event) => updateLine(index, { qty: event.target.value === "" ? "" : Math.max(1, Number(event.target.value) || 1) })} className={inputClass} />
+                  </Field>
+                  <Field label="Price / unit *">
+                    <input type="number" min="0" step="0.01" required value={line.price} onChange={(event) => updateLine(index, { price: Math.max(0, Number(event.target.value) || 0) })} className={inputClass} />
+                  </Field>
+                  <Field label="GST rate *" className="col-span-2">
+                    <select required value={line.taxLabel} onChange={(event) => updateLine(index, { taxLabel: event.target.value })} className={inputClass}>
+                      <option value="">Confirm GST rate…</option>
+                      {TAX_OPTIONS.map((taxOption) => <option key={taxOption.label} value={taxOption.label}>{taxOption.label}</option>)}
+                    </select>
+                  </Field>
+                </div>
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-canvas p-3 text-xs">
+                  <span className="text-ink-500">Without tax</span><strong className="text-right tabular-nums">{formatCurrency(calc.base)}</strong>
+                  <span className="text-ink-500">Taxable amount</span><strong className="text-right tabular-nums">{formatCurrency(calc.taxable)}</strong>
+                  <span className="text-ink-500">Tax + cess</span><strong className="text-right tabular-nums">{formatCurrency(calc.tax + calc.cess)}</strong>
+                </div>
+                <details>
+                  <summary className="cursor-pointer rounded-lg bg-canvas px-3 py-3 text-xs font-bold text-ink-700">Batch, dates, discount &amp; other fields</summary>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <Field label="Count">
+                      <input type="number" min="1" value={line.count} placeholder="—" onChange={(event) => updateLine(index, { count: event.target.value === "" ? "" : Math.max(1, Number(event.target.value) || 1) })} className={inputClass} />
+                    </Field>
+                    <Field label="Free quantity">
+                      <input type="number" min="0" step="1" value={line.freeQty} onChange={(event) => updateLine(index, { freeQty: Math.max(0, Number(event.target.value) || 0) })} className={inputClass} />
+                    </Field>
+                    <Field label="Batch number" className="col-span-2">
+                      <input value={line.batchNo} onChange={(event) => updateLine(index, { batchNo: event.target.value })} className={inputClass} />
+                    </Field>
+                    <Field label="Expiry date">
+                      <input type="date" value={line.expDate} onChange={(event) => updateLine(index, { expDate: event.target.value })} className={inputClass} />
+                    </Field>
+                    <Field label="Manufacture date">
+                      <input type="date" value={line.mfgDate} onChange={(event) => updateLine(index, { mfgDate: event.target.value })} className={inputClass} />
+                    </Field>
+                    <Field label="Unit">
+                      <select value={line.unit} disabled title="Base stock unit; unit conversions are not configured" onChange={(event) => updateLine(index, { unit: event.target.value })} className={inputClass}>
+                        {(!UNITS.includes(line.unit) && line.unit ? [line.unit, ...UNITS] : UNITS).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Line discount %">
+                      <input type="number" min="0" max="100" step="0.5" value={line.discountPct} onChange={(event) => updateLine(index, { discountPct: Math.min(100, Math.max(0, Number(event.target.value) || 0)) })} className={inputClass} />
+                    </Field>
+                    <Field label="Cess %">
+                      <input type="number" min="0" max="100" step="0.5" value={line.cessPct} onChange={(event) => updateLine(index, { cessPct: Math.max(0, Number(event.target.value) || 0) })} className={inputClass} />
+                    </Field>
+                    <p className="self-end pb-2 text-xs text-ink-500">Cess amount: <strong>{formatCurrency(calc.cess)}</strong></p>
+                  </div>
+                </details>
+              </section>
+            );
+          })}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="min-w-[1180px] w-full text-[11px]">
             <thead>
               <tr className="text-left text-[9px] font-extrabold uppercase tracking-wider text-ink-400 bg-white">
@@ -464,14 +534,14 @@ export default function PurchaseBillForm({
             <p className="flex justify-between"><span className="text-ink-500">Taxable value</span><span className="font-semibold tabular-nums">{formatCurrency(subtotal)}</span></p>
             <p className="flex justify-between"><span className="text-ink-500">GST (tax)</span><span className="font-semibold tabular-nums">{formatCurrency(taxTotal)}</span></p>
             <p className="flex justify-between"><span className="text-ink-500">Cess</span><span className="font-semibold tabular-nums">{formatCurrency(cessTotal)}</span></p>
-            <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-2">
+            <div className="flex flex-col items-stretch gap-2 border-t border-slate-200 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <span className="text-ink-500">Discount</span>
-              <span className="flex items-center gap-2">
+              <span className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
                 <label className="flex items-center gap-1 text-[11px] font-bold text-ink-500">
                   <input type="number" name="discountPct" min="0" max="100" step="0.5" value={billDiscountPct} onChange={(e) => setBillDiscountPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} className="w-16 rounded-lg border border-line bg-white px-2 py-1.5 text-[12px] text-right tabular-nums outline-none focus:border-brand-emerald" aria-label="Bill discount %" />
                   %
                 </label>
-                <span className="text-[12px] font-bold text-brand-emerald tabular-nums w-28 text-right">−{formatCurrency(billDiscount)}</span>
+                <span className="text-[12px] font-bold text-brand-emerald tabular-nums w-auto sm:w-28 text-right">−{formatCurrency(billDiscount)}</span>
               </span>
             </div>
             <p className="flex justify-between"><span className="text-ink-500">Round off</span><span className="font-semibold tabular-nums">{roundOff >= 0 ? "+" : "−"}{formatCurrency(Math.abs(roundOff))}</span></p>
