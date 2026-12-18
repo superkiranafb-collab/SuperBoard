@@ -1,13 +1,12 @@
-SUPERBOARD MOBILE + ATTENDANCE RELEASE FILES
+SuperBoard Attendance Mobile Hotfix
 
-These are only the files changed for the mobile/PWA and attendance-reminder release. They are based on the GitHub mobile-attendance-release branch created from the current main branch. This is NOT a full repository.
+Based on the latest main commit 81e607a. Contains only two source files.
 
-WINDOWS STEPS (GitHub Desktop):
-1. Clone https://github.com/superkiranafb-collab/SuperBoard if it is not already cloned.
-2. In GitHub Desktop choose Repository > Fetch origin, then select branch mobile-attendance-release from the Current Branch menu.
-3. Choose Repository > Show in Explorer.
-4. Extract this ZIP into that repository folder, keeping the folder paths and accepting replacement of matching files. Do not extract into main.
-5. Return to GitHub Desktop. Review the changed file list. Commit to mobile-attendance-release, then click Push origin.
-6. Vercel should create a Preview deployment for that branch. Test the Preview before creating/merging a pull request to main.
+Install safely with GitHub Desktop:
+1. Fetch origin. Create a NEW branch from the latest main, named attendance-mobile-fix.
+2. Open Repository > Show in Explorer. Extract this ZIP into the repository folder, preserving paths and replacing those two files.
+3. In GitHub Desktop review the two changed files, commit them on attendance-mobile-fix, and Push origin.
+4. Open a pull request from attendance-mobile-fix to main. Wait for the Vercel Preview to be Ready, test on a phone, then merge.
+5. Vercel will deploy the merged main branch to Production.
 
-Do not upload this ZIP as a new Vercel project. Do not commit .env files or credentials.
+Fixes included: mobile dialog can scroll; controls are larger and easier to tap; employee self-mark failures show a readable error and loading state; opening the team register closes the blocking dialog and leaves a small reminder banner until attendance is completed.

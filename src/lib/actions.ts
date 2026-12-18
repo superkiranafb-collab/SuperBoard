@@ -386,43 +386,53 @@ function attendanceDate(value: string) {
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
-export async function markOwnAttendancePresent() {
-  const session = await getSession();
-  if (!session) redirect("/login");
+export async function markOwnAttendancePresent(
+  _previousState: { ok: boolean; error?: string },
+  _formData: FormData,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const session = await getSession();
+    if (!session) return { ok: false, error: "Your session expired. Sign in again, then mark attendance." };
 
-  const dateKey = indiaDateKey();
-  const date = attendanceDate(dateKey);
-  if (!date) throw new Error("Could not determine today's attendance date.");
+    const dateKey = indiaDateKey();
+    const date = attendanceDate(dateKey);
+    if (!date) return { ok: false, error: "Could not determine today's attendance date. Please try again." };
 
-  const matches = await db.employee.findMany({
-    where: {
-      email: { equals: session.email, mode: "insensitive" },
-      active: true,
-      status: "Active",
-    },
-    select: { id: true },
-    take: 2,
-  });
-  if (matches.length !== 1) throw new Error("Your account must match one active employee email to self-mark attendance.");
-
-  const employeeId = matches[0].id;
-  const existing = await db.attendance.findUnique({
-    where: { employeeId_date: { employeeId, date } },
-    select: { id: true },
-  });
-  if (!existing) {
-    try {
-      await db.attendance.create({
-        data: { employeeId, date, status: "Present", checkIn: indiaTimeValue() },
-      });
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    const matches = await db.employee.findMany({
+      where: {
+        email: { equals: session.email, mode: "insensitive" },
+        active: true,
+        status: "Active",
+      },
+      select: { id: true },
+      take: 2,
+    });
+    if (matches.length !== 1) {
+      return { ok: false, error: "Your login email must match one active employee record. Please ask your manager to update your employee profile or mark attendance in the register." };
     }
-  }
 
-  revalidatePath("/attendance");
-  revalidatePath("/", "layout");
-  redirect("/dashboard");
+    const employeeId = matches[0].id;
+    const existing = await db.attendance.findUnique({
+      where: { employeeId_date: { employeeId, date } },
+      select: { id: true },
+    });
+    if (!existing) {
+      try {
+        await db.attendance.create({
+          data: { employeeId, date, status: "Present", checkIn: indiaTimeValue() },
+        });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+      }
+    }
+
+    revalidatePath("/attendance");
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    console.error("Unable to mark own attendance", error);
+    return { ok: false, error: "We couldn't save attendance just now. Check your connection and try again." };
+  }
 }
 
 export async function saveAttendance(formData: FormData) {
